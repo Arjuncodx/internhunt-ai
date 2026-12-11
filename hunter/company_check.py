@@ -245,7 +245,7 @@ def run(con, limit=240, deadline=None):
             counts["course_seller (home page)"] = counts.get("course_seller (home page)", 0) + 1
             con.commit()
             continue
-        listing = " || ".join(f"{j['title']}: {re.sub(r'\s+', ' ', (j['description'] or ''))[:300]}" for j in jobs[:2])
+        listing = " || ".join(j["title"] + ": " + re.sub(r"\s+", " ", j["description"] or "")[:300] for j in jobs[:2])
         batch.append({"key": k, "name": name, "site": site, "page": page, "signs": found + weak, "jobs": listing})
         if len(batch) >= BATCH:
             flush()

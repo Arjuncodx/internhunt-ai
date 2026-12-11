@@ -1004,6 +1004,40 @@ def hold_unapproved(con):
         con.commit()
 
 
+# ---------------------------------------------------------------- Startups page
+def refresh_startups(con, minutes=10.0):
+    """Within `minutes`: the small startup directories once a day, a slice of the big resumable ones
+    (beststartup.in, Kerala Startup Mission), then read the due startups' own sites (hunter/startups.py)."""
+    from . import startups
+    from .sources import startup_sources
+    if minutes < 1:
+        log.info("startups: no time left this run")
+        return {}
+    end = time.time() + minutes * 60
+    out = {}
+    if meta_get(con, "startup_sources_day") != today_str():
+        out["quick"] = startup_sources.run_quick(con)
+        try:
+            startup_sources.load_pincodes()
+        except Exception as e:
+            log.warning("PIN code file failed: %s", e)
+        meta_set(con, "startup_sources_day", today_str())
+    half = end - minutes * 60 / 2  # the directories get at most half the time, reading sites the rest
+    for name, fn in (("beststartup", startup_sources.from_beststartup), ("ksum", startup_sources.from_ksum)):
+        if time.time() >= half:
+            break
+        try:  # each resumes where the last run stopped
+            out[name] = fn(con, deadline=min(half, time.time() + minutes * 60 * 0.25))
+        except Exception as e:
+            log.warning("startup source %s failed: %s", name, e)
+    con.commit()
+    left = max((end - time.time()) / 60, minutes / 2)
+    if left >= 1:
+        out["read"] = startups.run(limit=600, workers=12, minutes=left)
+    log.info("startups: %s", out)
+    return out
+
+
 # ---------------------------------------------------------------- one full cycle (hourly)
 def run_cycle(con, force_report=False, sources=None):
     """discover -> AI check + rank -> build applications -> send -> follow-ups -> replies -> report."""
@@ -1036,6 +1070,11 @@ def run_cycle(con, force_report=False, sources=None):
         notify_new_matches(con)
     except Exception as e:
         log.warning("Telegram new-match message failed: %s", e)
+    try:  # the Startups page: collect Indian startups from the directories, then read a batch of their sites.
+        # A fixed slice before the applications are written: those stop at RUN_DEADLINE and go on next hour.
+        refresh_startups(con, minutes=6)
+    except Exception as e:
+        log.warning("startup reading failed: %s", e)
     build_packs(con)
     sent = 0
     if cloud:

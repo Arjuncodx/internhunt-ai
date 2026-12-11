@@ -6,6 +6,7 @@
   python -m hunter check-companies     # which board slugs in companies.yaml exist
   python -m hunter find-boards         # find Greenhouse/Lever/Ashby/Workable boards for startups.txt
   python -m hunter find-companies      # refresh the watched-company list now (YC, Wikidata, GitHub lists, Common Crawl)
+  python -m hunter startups [min]      # collect Indian startups and read their sites for the Startups page (default 10 min)
   python -m hunter crawl-careers       # check due careers pages now and print what was found (no AI)
   python -m hunter report             # rebuild DIGEST.md + send WhatsApp report now
   python -m hunter web                # local web app at http://127.0.0.1:8000
@@ -64,6 +65,8 @@ def main(argv):
         from .sources import careers_crawl, discover_companies
         print(discover_companies.refresh(con, force=True, minutes=float(argv[2]) if len(argv) > 2 else 30))
         print(careers_crawl.summary(con))
+    elif cmd == "startups":
+        print(pipeline.refresh_startups(con, minutes=float(argv[2]) if len(argv) > 2 else 10))
     elif cmd == "crawl-careers":
         from .sources import careers_crawl
         for j in careers_crawl.crawl(con):
