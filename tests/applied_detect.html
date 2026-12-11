@@ -1,0 +1,26 @@
+<!doctype html>
+<!-- Test page for extension/fill.js "noticing that you submitted": press Submit, the page says "application submitted",
+     and the extension must report {type: "applied"} by itself. Open via the repo-files server:
+     http://127.0.0.1:8767/tests/applied_detect.html  (window.__sent lists what the extension sent) -->
+<html><head><meta charset="utf-8"><title>Data Analyst Intern at Acme Analytics - Apply</title>
+<script>
+  window.__sent = [];
+  window.chrome = {
+    storage: { local: { get: (_, cb) => cb({ profile: { email: "test@example.com", first_name: "Test" }, custom: [], jobs: [] }), set: () => {} } },
+    runtime: {
+      getManifest: () => ({ version: "test" }),
+      sendMessage: (m, cb) => { window.__sent.push(m); if (m.type === "whoami") cb && cb({ job: { id: "abc123", title: "Data Analyst Intern", company: "Acme Analytics", url: location.href } }); },
+      onMessage: { addListener: () => {} },
+    },
+  };
+</script>
+</head><body style="font-family:system-ui;max-width:560px;margin:30px auto">
+<h2>Apply: Data Analyst Intern</h2>
+<form id="f" onsubmit="event.preventDefault(); setTimeout(() => { document.getElementById('f').outerHTML = '<h3>Thank you! Your application has been submitted successfully.</h3>'; }, 500);">
+  <label>Full name <input name="name" value="Test"></label><br><br>
+  <label>Email <input name="email" type="email" value="test@example.com"></label><br><br>
+  <label>Resume <input type="file" name="resume"></label><br><br>
+  <button type="submit">Submit application</button>
+</form>
+<script src="/extension/fill.js"></script>
+</body></html>

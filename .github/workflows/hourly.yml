@@ -1,0 +1,146 @@
+name: hourly
+
+# Every hour: find -> filter -> rank -> write applications -> Gmail drafts -> report email -> website.
+# NOTHING is ever sent to a company from here: applications wait in Gmail Drafts until you press Send.
+# The repo is public, so the job database, your resume and answers are kept encrypted (WEB_PASSWORD) on the
+# 'state' branch, and the website data is encrypted too. Logs are kept inside the encrypted state, not printed.
+# How it keeps running every hour by itself: GitHub's own hourly timer (schedule) often starts runs late or skips
+# them, so every run ends with the 'next' job, which waits until the next hour and starts the following run.
+# The timer stays on as a backup that restarts the chain if it ever stops. Pushing code does not start a run.
+run-name: Hourly search
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+  actions: write
+  issues: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    concurrency:          # one search at a time (the 'next' job below waits outside this, so it blocks nothing)
+      group: hourly
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url || steps.deploy_try.outputs.page_url }}
+    env:
+      HUNTER_DELIVERY: drafts
+      WEB_PASSWORD: ${{ secrets.WEB_PASSWORD }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+      SYNC_FROM: ${{ secrets.SYNC_FROM }}
+      RAPIDAPI_KEY: ${{ secrets.RAPIDAPI_KEY }}
+      ADZUNA_APP_ID: ${{ secrets.ADZUNA_APP_ID }}
+      ADZUNA_APP_KEY: ${{ secrets.ADZUNA_APP_KEY }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      SYNC_TOKEN: ${{ secrets.SYNC_TOKEN }}
+      TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+      SERPER_API_KEY: ${{ secrets.SERPER_API_KEY }}
+      GITHUB_TOKEN: ${{ github.token }}
+      TZ: Asia/Kolkata
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - run: pip install -q -r requirements.txt
+
+      - name: Load saved state (encrypted)
+        id: load
+        run: |
+          set +e; git ls-remote --exit-code --heads origin state > /dev/null; rc=$?; set -e
+          if [ $rc -eq 0 ]; then git fetch -q --depth=1 origin state && git show origin/state:state.enc > state.enc
+          elif [ $rc -ne 2 ]; then echo "could not reach the state branch, stopping so nothing is overwritten"; exit 1; fi
+          python -m hunter cloud-load state.enc 2>&1 | tail -n 1
+
+      - name: Search and prepare applications
+        timeout-minutes: 45
+        run: |
+          echo "SITE_URL=https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}/" >> "$GITHUB_ENV"
+          export SITE_URL="https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}/"
+          mkdir -p out
+          # details go to out/run.log, saved inside the encrypted state (this log page is public)
+          python -m hunter run > out/run.log 2>&1 && echo "run finished" || echo "run failed (details in the encrypted log)"
+
+      - name: Save state (encrypted)
+        if: always() && steps.load.outcome == 'success'
+        run: |
+          python -m hunter cloud-save state.enc > /dev/null 2>&1
+          mkdir -p /tmp/state && cp state.enc /tmp/state/ && cd /tmp/state
+          git init -q -b state && git add state.enc
+          git -c user.name=internsearch -c user.email=internsearch@users.noreply.github.com commit -q -m "state"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" state
+
+      - uses: actions/setup-node@v4
+        if: always() && steps.load.outcome == 'success'
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Build website (data encrypted)
+        if: always() && steps.load.outcome == 'success'
+        run: |
+          cd web && npm ci --no-audit --no-fund --silent && VITE_STATIC=1 npm run build --silent > /dev/null && cd ..
+          python -m hunter site web/dist-static > /dev/null 2>&1
+          test -s web/dist-static/data.enc
+
+      - uses: actions/upload-pages-artifact@v3
+        if: always() && steps.load.outcome == 'success'
+        with:
+          path: web/dist-static
+
+      - id: deploy_try
+        if: always() && steps.load.outcome == 'success'
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+
+      # GitHub sometimes can't see the just-uploaded website for a few seconds ("No artifacts named github-pages"):
+      # wait and publish again
+      - name: Wait before publishing again
+        if: always() && steps.deploy_try.outcome == 'failure'
+        run: sleep 30
+
+      - id: deploy
+        if: always() && steps.deploy_try.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+
+      - name: Keep the hourly schedule switched on
+        if: always() && steps.load.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/hourly.yml/enable" > /dev/null 2>&1 || true
+
+  next:
+    # Starts the following run at the next hour, so the hourly cycle never depends on GitHub's unreliable timer.
+    needs: run
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    steps:
+      - name: Wait for the next hour, then start the next run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          now=$(date -u +%s)
+          next=$(( now - now % 3600 + 17 * 60 ))                  # HH:17 UTC (HH:47 India time)
+          while [ $(( next - now )) -lt 900 ]; do next=$(( next + 3600 )); done   # at least 15 minutes apart
+          echo "next run at $(TZ=Asia/Kolkata date -d @$next '+%H:%M') India time"
+          sleep $(( next - now ))
+          # if another run was started meanwhile (by hand, a push or GitHub's timer), that one carries the chain on
+          latest=$(gh api "repos/${{ github.repository }}/actions/workflows/hourly.yml/runs?per_page=1" --jq '.workflow_runs[0].id')
+          if [ "$latest" != "${{ github.run_id }}" ]; then echo "a newer run carries on"; exit 0; fi
+          gh workflow run hourly.yml --repo "${{ github.repository }}" --ref main
+          echo "next run started"

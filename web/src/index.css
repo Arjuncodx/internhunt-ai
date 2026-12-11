@@ -1,0 +1,48 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+  --color-brand-50: #eef2ff;
+  --color-brand-100: #e0e7ff;
+  --color-brand-200: #c7d2fe;
+  --color-brand-400: #818cf8;
+  --color-brand-500: #6366f1;
+  --color-brand-600: #4f46e5;
+  --color-brand-700: #4338ca;
+  --color-ink: #0f172a;
+}
+
+html, body, #root { min-height: 100%; }
+body { @apply bg-[#f4f5f9] text-slate-900 antialiased; }
+::selection { @apply bg-brand-100; }
+.no-bar { scrollbar-width: none; } .no-bar::-webkit-scrollbar { display: none; }
+.hdr-icon { @apply relative grid h-9 w-9 place-items-center rounded-lg text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 disabled:opacity-50; }
+.scroll-thin { scrollbar-width: thin; scrollbar-color: rgb(203 213 225) transparent; }
+.card { @apply rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]; }
+@utility btn { @apply inline-flex items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap; }
+.btn-primary { @apply btn bg-brand-600 text-white hover:bg-brand-700 shadow-sm; }
+.btn-dark { @apply btn bg-ink text-white hover:bg-black; }
+.btn-ghost { @apply btn border border-slate-200 bg-white text-slate-700 hover:bg-slate-50; }
+.btn-soft { @apply btn bg-slate-100 text-slate-700 hover:bg-slate-200; }
+.btn-link { @apply inline-flex items-center gap-1 text-sm font-medium text-slate-500 hover:text-slate-900; }
+.input { @apply w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none transition focus:border-brand-400 focus:ring-4 focus:ring-brand-100; }
+.pill { @apply inline-flex items-center rounded-full border border-slate-900/15 px-3 py-1 text-[13px] text-slate-700 whitespace-nowrap; }
+.btn-icon { @apply grid h-10 w-10 shrink-0 place-items-center rounded-full border border-slate-300 bg-white text-slate-700 transition hover:bg-slate-50 disabled:opacity-50; }
+.chip { @apply inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-xs font-medium whitespace-nowrap; }
+.check { @apply h-[18px] w-[18px] cursor-pointer appearance-none rounded-[5px] border border-slate-300 bg-white bg-center bg-no-repeat transition checked:border-brand-600 checked:bg-brand-600; }
+.check:checked { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-7'/%3E%3C/svg%3E"); background-size: 12px; }
+.fade { animation: fade .2s ease-out both; }
+@keyframes fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.drawer { animation: slide .2s ease-out both; }
+@keyframes slide { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+.indeterminate { animation: indet 1.2s ease-in-out infinite alternate; }
+@keyframes indet { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+input[type=range] { accent-color: var(--color-ink); }
+.pop { animation: pop .35s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes pop { from { opacity: 0; transform: translateY(10px) scale(.97); } to { opacity: 1; transform: none; } }
+.dual input[type=range] { position: absolute; inset: 0; width: 100%; margin: 0; appearance: none; -webkit-appearance: none; background: transparent; pointer-events: none; }
+.dual input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; pointer-events: auto; width: 16px; height: 16px; border-radius: 9999px; background: var(--color-ink); border: 3px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.3); cursor: grab; }
+.dual input[type=range]::-moz-range-thumb { pointer-events: auto; width: 12px; height: 12px; border-radius: 9999px; background: var(--color-ink); border: 3px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.3); cursor: grab; }
+.dual input[type=range]::-webkit-slider-runnable-track { background: transparent; }
+.dual input[type=range]::-moz-range-track { background: transparent; }
+@media (prefers-reduced-motion: reduce) { .pop, .fade, .drawer { animation: none; } }

@@ -1,0 +1,93 @@
+# MASTER PROFILE: the only source of truth for scoring, emails and cover notes.
+# Emails may reword these facts but never add facts, numbers or tools not written here.
+name: Arjun A
+first_name: Arjun
+location: Madurai, Tamil Nadu, India
+email: arjun192005@gmail.com
+phone: "+91 9025318491"
+github: github.com/Arjuncodx
+linkedin: linkedin.com/in/arjun-a-b93472268
+portfolio_link: https://github.com/Arjuncodx
+headline: AI/ML Engineer and 5-Year Integrated M.Sc. Data Science student at Thiagarajar College of Engineering, Madurai (graduating 2027), focused on building end-to-end Generative AI and LLM applications (RAG, LLMs)
+
+# Used by the CGPA-cutoff filter (jobs demanding more than this are hidden).
+academics:
+  cgpa: 6.15
+  hsc_percent: 75.5
+  sslc_percent: 77.14
+  graduation_year: 2027
+
+education:
+  - school: Thiagarajar College of Engineering, Madurai
+    degree: 5-Year Integrated M.Sc. Data Science
+    detail: "CGPA: 6.15/10"
+    years: 2022 - 2027
+  - school: The TVS School, Madurai
+    degree: "HSC: 75.5% (2022)"
+    detail: ""
+    years: ""
+  - school: Lakshmi School, Madurai
+    degree: "SSLC: 77.14% (2020)"
+    detail: ""
+    years: ""
+
+skills:
+  lang: {label: "Programming", items: [Python, C++]}
+  genai: {label: "Generative AI & NLP", items: [Large Language Models (LLMs), Retrieval-Augmented Generation (RAG), Prompt Engineering, Natural Language Processing (NLP), LangChain, Gemini API]}
+  retrieval: {label: "Vector Search & Embeddings", items: [Pinecone, Hugging Face Embeddings, Semantic Search, Multilingual Search]}
+  ocr: {label: "Machine Learning & OCR", items: [Machine Learning, Optical Character Recognition (OCR), Multi-Engine OCR, Information Extraction, Workflow Automation]}
+  web: {label: "Backend, Frontend & Cloud", items: [FastAPI, REST APIs, API Integration, React, Streamlit, AWS]}
+  data: {label: "Data & GIS", items: [Data Analytics, Data Visualization, GIS Mapping]}
+  tools: {label: "AI-Assisted Development", items: [Claude Code]}
+
+projects:
+  - id: diq
+    status: done
+    title: "District IQ: AI-Powered District Intelligence Platform"
+    stack: RAG, LLMs, NLP, GIS, React, FastAPI
+    dates: Jul 2026 - Nov 2026
+    note: 1st Place, FarmwiseAI Campus Product Challenge (Team Initiators)
+    link: ""
+    bullets:
+      - id: diq1
+        text: Built District IQ, an AI decision-support platform that unifies citizen grievances, government data and news into one dashboard for the District Collector.
+      - id: diq2
+        text: Engineered a multilingual RAG search engine with LLMs and a Jarvis voice assistant, letting the Collector query district data by text or voice in English and Tamil.
+      - id: diq3
+        text: Implemented GIS incident mapping and officer task-tracking workflows; full stack in React and FastAPI.
+  - id: tce
+    status: done
+    title: "TCE RAG Chat Assistant: Campus Question-Answering Chatbot"
+    stack: LangChain, Pinecone, Google Gemini, Hugging Face Embeddings, Streamlit
+    dates: Jan 2025 - Mar 2025
+    note: Independent project
+    link: ""
+    bullets:
+      - id: tce1
+        text: Developed a RAG chatbot answering questions about Thiagarajar College of Engineering from its official website, with a Streamlit Q&A web app.
+      - id: tce2
+        text: Built semantic retrieval with LangChain, Hugging Face embeddings and the Pinecone vector database, with Google Gemini generating context-aware responses.
+
+experience:
+  - id: apa
+    company: Aparajitha Corporate Services
+    location: Madurai
+    role: Machine Learning Intern
+    dates: Jul 2025 - Nov 2025
+    bullets:
+      - id: apa1
+        text: Engineered a multi-engine OCR system to extract key information from business documents automatically.
+      - id: apa2
+        text: Built an LLM-powered RAG search engine enabling semantic search across the company's internal data (5-month internship).
+      - id: apa3
+        text: Automated document-processing workflows and deployed the resulting AI solutions for daily use.
+
+achievements:
+  - 1st Place, FarmwiseAI Campus Product Challenge 2026 (District IQ, Team Initiators)
+  - Joint Secretary, Association of Data Science, TCE (organized technical symposiums and department events)
+  - Social Media Handler, Youth Red Cross (YRC)
+
+certifications:
+  - AWS Academy Graduate - Cloud Foundations (AWS Academy, Aug 2026)
+  - AWS Cloud Practitioner Essentials - AWS Skill Builder
+  - Introduction to Data Analytics - IBM

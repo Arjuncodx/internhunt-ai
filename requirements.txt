@@ -1,0 +1,12 @@
+requests>=2.31
+PyYAML>=6.0
+reportlab>=4.0
+dnspython>=2.4
+fastapi
+uvicorn
+truststore>=0.9
+python-multipart
+cryptography>=42
+httpx
+python-jobspy>=1.5
+pypdf>=4.0

@@ -1,0 +1,22 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+*.env
+token.json
+credentials.json
+*.pdf
+# private: never pushed to GitHub (the repo is public)
+data/
+out/
+vault/
+packs/
+DIGEST.md
+profile/resumes/
+profile/answers.yaml
+web/node_modules/
+web/dist/
+web/dist-static
+state.enc
+cloud_view/

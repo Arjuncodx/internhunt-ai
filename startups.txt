@@ -1,0 +1,555 @@
+# Indian startups / small product companies. `python -m hunter find-boards` detects their public
+# career boards (Greenhouse/Lever/Ashby/Workable/SmartRecruiters/Recruitee) into companies.yaml.
+# Includes active Y Combinator companies located in India (yc-oss open dataset).
+Sarvam AI
+Krutrim
+Haptik
+Uniphore
+Observe.AI
+Yellow.ai
+Gupshup
+Qure.ai
+SigTuple
+Niramai
+Pixxel
+SatSure
+GalaxEye
+Detect Technologies
+Mad Street Den
+Vue.ai
+Atlan
+Gan.ai
+Arya.ai
+Ati Motors
+CynLr
+Facilio
+Agnikul
+Kissflow
+Chargebee
+Freshworks
+Rephrase.ai
+Wadhwani AI
+Sprinklr
+Glean
+Ema
+Lyzr
+Composio
+Smallest.ai
+Sarvam
+Neysa
+Ultrahuman
+Mindgrove
+Dhruva Space
+Skyroot
+Tagbin
+Locus
+Fractal Analytics
+Tiger Analytics
+MathCo
+Sigmoid
+Tredence
+Quantiphi
+Gramener
+Latentview
+Tookitaki
+Zeotap
+Sahamati
+Signzy
+Perfios
+Setu
+Pixis
+Simplify360
+Avaamo
+CoRover
+Entropik
+Murf
+Cogniable
+Leena AI
+Rocketlane
+Spyne
+Wobot
+Bobble AI
+Mihup
+Saarthi.ai
+Skit.ai
+Senseforth
+Active.ai
+Vernacular.ai
+Floatbot
+Verloop
+Engati
+Kore.ai
+Tars
+Nanonets
+Infrrd
+Docsumo
+IDfy
+HyperVerge
+Bureau
+Ozonetel
+Exotel
+Knowlarity
+Slang Labs
+Reverie
+Gnani.ai
+Beatoven.ai
+Dubverse
+Trell
+Wysa
+Tricog
+Predible Health
+5C Network
+Artivatic
+Staqu
+Absolutdata
+Course5 Intelligence
+Affine
+Polestar Solutions
+Lymbyc
+Crayon Data
+Bridgei2i
+Ganit
+CloudSEK
+Sirion
+SpotDraft
+Klenty
+Outplay
+Salesken
+Convin
+Enterpret
+Atomicwork
+Rocketium
+Peppertype
+Writesonic
+Typeface
+Postman
+BrowserStack
+Hasura
+Appsmith
+ToolJet
+Chatwoot
+Frappe
+ERPNext
+SigNoz
+Last9
+DeepSource
+Devtron
+Plivo
+MSG91
+Netcore
+CleverTap
+MoEngage
+WebEngage
+Wingify
+VWO
+LambdaTest
+Testsigma
+Hevo Data
+Airbyte
+Sprinto
+Scrut
+Zluri
+Darwinbox
+Keka
+Springworks
+Leadsquared
+Kapture CX
+Mindtickle
+Whatfix
+Amagi
+Zenoti
+Icertis
+Innovaccer
+Druva
+Zoho
+Digantara
+Sastra Robotics
+Planys Technologies
+Genrobotics
+Shipsy
+FarEye
+Loginext
+Fyle
+Rupeek
+Jupiter
+Fi Money
+Slice
+Smallcase
+Zerodha
+Groww
+Razorpay
+Cashfree Payments
+Juspay
+PhonePe
+Paytm
+CRED
+Zeta
+M2P Fintech
+Open Financial Technologies
+Instamojo
+Khatabook
+OkCredit
+Jar
+Uni Cards
+KreditBee
+Lendingkart
+Capital Float
+Easebuzz
+PayU
+Pine Labs
+BharatPe
+Mswipe
+Signdesk
+Digio
+Leegality
+Decentro
+Karbon Card
+Volopay
+Stable Money
+INDmoney
+Dezerv
+Scripbox
+Kuvera
+Acko
+Digit Insurance
+Plum
+Onsurity
+Loop Health
+Even Healthcare
+Practo
+HealthifyMe
+Cure.fit
+Eka Care
+Medikabazaar
+Pristyn Care
+Tata 1mg
+Pharmeasy
+Unacademy
+Vedantu
+upGrad
+Scaler
+Masai School
+Newton School
+Classplus
+Teachmint
+Leap Scholar
+Physics Wallah
+Toppr
+Cuemath
+Swiggy
+Zomato
+Zepto
+Blinkit
+Dunzo
+Meesho
+Nykaa
+Lenskart
+Urban Company
+Rapido
+Yulu
+Ather Energy
+Ola Electric
+Euler Motors
+Exponent Energy
+Log9 Materials
+Simple Energy
+Rebel Foods
+Licious
+Country Delight
+Udaan
+Jumbotail
+ElasticRun
+Moglix
+OfBusiness
+Infra.Market
+Zetwerk
+Bizongo
+Vahan
+Apna
+WorkIndia
+Instahyre
+Cutshort
+Hirect
+Weekday
+Wellfound
+ShareChat
+Pratilipi
+Kuku FM
+Pocket FM
+Dailyhunt
+InMobi
+Glance
+Games24x7
+Dream11
+MPL
+Nazara
+Winzo
+Ixigo
+MakeMyTrip
+Cleartrip
+Zoomcar
+CarDekho
+Cars24
+Spinny
+Droom
+NoBroker
+Housing.com
+Square Yards
+Livspace
+HomeLane
+Furlenco
+Pepperfry
+Mamaearth
+Sugar Cosmetics
+Bewakoof
+The Souled Store
+Snitch
+FirstCry
+Purplle
+Myntra
+Flipkart
+Delhivery
+Shiprocket
+Xpressbees
+Ecom Express
+Porter
+BlackBuck
+Rivigo
+Fleetx
+Intangles
+Ninjacart
+DeHaat
+AgroStar
+Arya.ag
+CropIn
+Fasal
+Bijak
+Gramophone
+Jai Kisan
+Stellapps
+Sat2Farm
+FarmwiseAI
+Hippo Video
+SurveySparrow
+Zuddl
+Vuram
+Ideas2IT
+Agilisium
+Contus
+Payoda
+Bahwan Cybertek
+GoFrugal
+Sify
+Indium Software
+Aspire Systems
+Sedin Technologies
+Zessta
+Intellect Design Arena
+Ramco Systems
+Saankhya Labs
+Kaleyra
+Doodleblue
+Mallow Technologies
+Bharat Matrimony
+Vee Technologies
+Infognana
+Bridgera
+Lollypop Design
+Yavar
+Pixel Studios
+Codingmart
+Ascendion
+Thirdware
+Centizen
+Vaayu
+Fresh Gravity
+Zifo
+Kovai.co
+Document360
+BoldDesk
+Syncfusion
+Bold BI
+Mobius Knowledge Services
+Kaar Technologies
+4i Apps
+Prodapt
+Tringapps
+Soliton Technologies
+Thoughtworks
+CrewAI
+Maxim AI
+Giga ML
+Portkey
+Bolna
+Neuron7
+Simplismart
+TrueFoundry
+Pibit.ai
+Fundamento
+Kroop AI
+QpiAI
+Unravel Carbon
+Superjoin
+Unstop
+Supermemory
+Toddle
+Rocket.new
+Emergent
+Zocket
+Quizizz
+Gushwork
+Floworks
+Revrag
+Nurix AI
+Tracxn
+Mykaarma
+Sensibull
+Pocket Aces
+Fynd
+Clear
+Drip Capital
+RedCarpetUp
+GoLorry
+Sanitation and Health Rights in India (SHRI)
+Bulk MRO Industrial Supply
+Wifi Dabba
+OneFin
+Dost Education
+AlgoSurg Inc
+Helloverify
+ZiffyHomes
+Swadesh
+Skill-lync
+Mudrex
+AccioJob
+Edyst
+Exly
+Cityfurnish
+Pulse Active Stations Network
+Dockup
+Inito
+Taali Inc
+Lokal
+DocVita
+Digi-Prex
+FamPay
+Kosh
+StayQrious
+UrbanKisaan
+farmtheory
+TagMango
+Morphle Labs
+Zeo Route Planner
+Hiration
+Anatomic
+EduRev
+Spenny
+Explorex
+Farmako Healthcare
+Cradle
+Statiq.
+WareIQ
+Orange Health Labs
+MedPiper Technologies, Inc
+RocketSDR
+GroMo
+Flux Auto
+Pragmatic Leaders (Ankai Inc)
+CashBook
+Bimaplan
+Kodo
+GimBooks
+zingbus
+Veera Health
+Codingal
+Tilt
+Unschool
+ZOKO
+Reclaim Protocol
+Redcliffe Lifetech
+Betterhalf
+Zealth
+Swadesi Way
+BusinessOnBot
+Voosh
+marketfeed
+FrontPage
+Kalam Labs
+Koshex
+Coulomb AI
+ODWEN
+SalaryBook
+Rivia.AI
+Advantage Club
+Swipe
+AlgoUniversity
+Neodocs
+AppX
+Ivy Homes
+SalaryBox
+Enerjazz
+Spark Studio
+Stownest
+Novatr
+InferEdge
+MySivi
+Fieldproxy
+RDash
+National Finance Olympiad
+RedBrick AI
+RecordBook
+SALT
+IMT Care
+SpadeWorks
+Kaagaz
+PayCrunch
+SaveIN
+Material Depot
+Better Opinions
+GoSats
+Clinikally
+Coupl
+Craze
+EthosX
+Raven
+Gullak Money
+Slidely AI
+100x
+Peoplebox.ai
+Maya Labs
+CompUp
+PrimeVault
+Sculpt
+AlgoTest
+FlatX
+Landeed
+Cone
+DrDroid
+ShortLoop
+ClickPe
+SuperKalam
+Clueso
+Retape
+SuperAPI
+CORE
+Yenmo
+Infinity
+Solari AI
+xPay
+Paasa
+SureBright
+Rowboat Labs
+Optifye.ai
+Frekil
+Aravolta
+Bolna AI
+Redapto
+Efficient Computation Inc.
+RamAIn
+Cardboard
+Ressl AI
+Lab0
+Result
+Waybill
+Adalat AI
+Kailash Labs

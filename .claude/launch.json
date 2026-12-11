@@ -1,0 +1,49 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "internsearch-demo",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "tests/demo_server.py"
+      ],
+      "port": 8765
+    },
+    {
+      "name": "static-site",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8766",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "web/dist-static"
+      ],
+      "port": 8766
+    },
+    {
+      "name": "repo-files",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8767",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "."
+      ],
+      "port": 8767
+    },
+    {
+      "name": "internsearch-real",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "tests/real_server.py"
+      ],
+      "port": 8000
+    }
+  ]
+}

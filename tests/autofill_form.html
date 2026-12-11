@@ -1,0 +1,53 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Autofill test form</title>
+<style>body{font-family:system-ui;max-width:640px;margin:30px auto;line-height:1.5} label{display:block;margin-top:12px;font-weight:600} input,select,textarea{width:100%;padding:6px} .q{margin-top:14px;font-weight:600}</style>
+<script>
+// stand-in for the Chrome extension API, so fill.js can be tested in a normal page
+window.chrome = {
+  storage: { local: { get: (k, cb) => cb({ profile: {
+      full_name: "Arjun A", first_name: "Arjun", last_name: "A", email: "test@example.com", phone_local: "9000000000",
+      phone_code: "+91", city: "Madurai", state: "Tamil Nadu", country: "India", linkedin: "https://linkedin.com/in/x",
+      github: "https://github.com/x", portfolio: "https://github.com/x", college: "Thiagarajar College of Engineering, Madurai",
+      degree: "5-Year Integrated M.Sc. Data Science", major: "Data Science", grad_year: "2027", cgpa: "6.15",
+      hsc_percent: "75.5", sslc_percent: "77.14", experience_years: "0", notice_period: "Immediate",
+      available_from: "Immediately", relocate: "Yes", work_auth: "Yes", sponsorship: "No", expected_stipend: "10000",
+      gender: "Male", why_hire: "Default why-hire text.", hear_about: "Job board" },
+    custom: [{ q: "Are you comfortable working night shifts?", a: "Yes" }],
+    resume: { name: "Arjun_A_Resume.pdf", b64: btoa("%PDF-1.4 test") }, learned: {} }), set: (o, cb) => cb && cb() } },
+  runtime: { getManifest: () => ({ version: "test" }), sendMessage: (m, cb) => { if (m.type === "whoami") cb({ job: { title: "ML Intern", company: "Acme", url: location.href, cover: "Tailored cover letter for Acme." } });
+    if (m.type === "fill-all") window.__fill && window.__fill(); }, onMessage: { addListener: (f) => (window.__fill = () => f({ type: "fill" })) } },
+};
+</script>
+</head>
+<body>
+<h2>Apply: ML Intern at Acme</h2>
+<form id="f">
+  <label for="fn">First Name *</label><input id="fn" name="job_application[first_name]" required>
+  <label for="ln">Last Name *</label><input id="ln" name="job_application[last_name]" required>
+  <label for="em">Email *</label><input id="em" type="email" required>
+  <label>Country code <select id="cc"><option value="">Select</option><option value="1">United States (+1)</option><option value="91">India (+91)</option></select></label>
+  <label for="ph">Phone</label><input id="ph" type="tel">
+  <label for="li">LinkedIn Profile</label><input id="li">
+  <label for="gh">GitHub URL</label><input id="gh">
+  <label for="loc">Current location (city)</label><input id="loc">
+  <label for="sch">School</label><input id="sch">
+  <label for="gy">Graduation year</label><select id="gy"><option>Select...</option><option>2025</option><option>2026</option><option>2027</option></select>
+  <label for="cg">CGPA</label><input id="cg">
+  <label for="x12">12th percentage</label><input id="x12">
+  <label for="sti">Expected stipend (per month)</label><input id="sti" type="number">
+  <div class="q">Are you willing to relocate?</div>
+  <label><input type="radio" name="rel" value="y"> Yes</label><label><input type="radio" name="rel" value="n"> No</label>
+  <fieldset><legend>Confirm your availability</legend>
+    <label><input type="radio" name="av" value="1"> Yes, I am available to join immediately</label>
+    <label><input type="radio" name="av" value="2"> No, I am currently on another commitment</label></fieldset>
+  <label for="why">Why should you be hired for this role?</label><textarea id="why" rows="4"></textarea>
+  <label for="ns">Are you comfortable working night shifts?</label><input id="ns">
+  <label for="ref">Referrer name</label><input id="ref">
+  <label for="odd">What is your favourite dataset? *</label><input id="odd" required>
+  <label for="cv">Resume/CV</label><input id="cv" type="file">
+  <button type="submit">Submit application</button>
+</form>
+<script>document.write('<script src="../extension/fill.js?' + Date.now() + '"><\/script>')</script>
+</body>
+</html>

@@ -1,0 +1,85 @@
+# Company job boards Hunter checks directly (public APIs, allowed). The careers crawler also watches thousands
+# more companies it finds by itself (docs/SOURCES.md); this file is your own must-watch list.
+# Slugs that don't exist are skipped and listed by:  python -m hunter check-companies
+# Add more any time. Format: <board>: [slug, slug]
+#   greenhouse -> boards.greenhouse.io/<slug>
+#   lever      -> jobs.lever.co/<slug>
+#   ashby      -> jobs.ashbyhq.com/<slug>
+greenhouse:
+  - razorpaysoftwareprivatelimited
+  - groww
+  - inmobi
+  - druva
+  - observeai
+  - sigmoid
+  - cloudsek
+  - enterpret
+  - typeface
+  - zenoti
+  - slice
+  - pine
+  - glance
+  - porter
+  - truefoundry
+  - nurix
+lever:
+  - cred
+  - zeta
+  - hevodata
+  - mindtickle
+  - paytm
+  - meesho
+  - pocketfm
+  - neuron7
+  - gushwork
+  - fampay
+ashby:
+  - sarvam
+  - atlan
+  - cynlr
+  - ema
+  - lyzr
+  - composio
+  - smallest
+  - bureau
+  - spotdraft
+  - signoz
+  - airbyte
+  - scaler
+  - thoughtworks
+  - gigaml
+  - bolna
+  - rivia
+  - clueso
+
+# Company websites: the careers crawler finds each one's careers page / job board by itself (Keka, Zoho, Lever...).
+# (These were SmartRecruiters slugs; that API's robots.txt allows only LinkedIn, so they are watched via their sites.)
+websites:
+  - freshworks.com
+  - entropik.io
+  - vernacular.ai
+  - kore.ai
+  - whatfix.com
+  - shipsy.io
+  - loginextsolutions.com
+  - lendingkart.com
+  - loophealth.com
+  - unacademy.com
+  - newtonschool.co
+  - swiggy.com
+  - rebelfoods.com
+  - ixigo.com
+  - cars24.com
+  - nobroker.in
+  - gramophone.co.in
+  - kovai.co
+  - skill-lync.com
+  - getlokalapp.com
+  - unschool.in
+
+recruitee:
+  - zeotap
+
+# Cold-email track: companies with no posting. Hunter finds a careers/hr email on
+# their website and sends a short internship enquiry. Add domains here.
+cold: []

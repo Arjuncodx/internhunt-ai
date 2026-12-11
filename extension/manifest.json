@@ -1,0 +1,24 @@
+{
+  "manifest_version": 3,
+  "name": "InternSearch Autofill",
+  "version": "1.2.0",
+  "description": "Fills job and internship application forms with your InternSearch profile and resume. You check and press Submit yourself.",
+  "permissions": ["storage", "unlimitedStorage", "activeTab"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_popup": "popup.html", "default_title": "InternSearch Autofill" },
+  "icons": { "16": "icon16.png", "48": "icon48.png", "128": "icon128.png" },
+  "content_scripts": [
+    {
+      "matches": ["http://127.0.0.1/*", "http://localhost/*", "https://arjuncodx.github.io/*"],
+      "js": ["bridge.js"],
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "exclude_matches": ["http://127.0.0.1/*", "http://localhost/*", "https://arjuncodx.github.io/*"],
+      "js": ["fill.js"],
+      "all_frames": true,
+      "run_at": "document_idle"
+    }
+  ]
+}

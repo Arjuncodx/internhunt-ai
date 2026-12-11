@@ -1,0 +1,32 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  body{margin:0;width:320px;font:13px/1.45 Inter,Segoe UI,system-ui,sans-serif;color:#0f172a}
+  .wrap{padding:16px}
+  h1{font-size:15px;margin:0 0 2px}
+  .muted{color:#64748b}
+  .ok{color:#15803d;font-weight:600}
+  .bad{color:#b45309;font-weight:600}
+  button{all:unset;cursor:pointer;display:block;text-align:center;border-radius:999px;padding:9px 12px;font-weight:600;margin-top:10px}
+  .p{background:#4f46e5;color:#fff}
+  .g{border:1px solid #cbd5e1}
+  .box{background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:10px;margin-top:12px}
+  .learn{max-height:120px;overflow:auto;margin-top:4px}
+  .learn div{display:flex;justify-content:space-between;gap:8px;border-top:1px solid #e2e8f0;padding:4px 0}
+  .learn span:last-child{color:#334155;text-align:right;max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>⚡ InternSearch Autofill</h1>
+  <div id="status" class="muted">Loading…</div>
+  <button id="fill" class="p">Autofill this page</button>
+  <div class="muted" style="margin-top:6px">Fills the form with your profile and resume. It never presses Submit: you check and submit yourself.</div>
+  <div class="box"><b>Answers it learned</b> <span class="muted">(from fields you filled yourself)</span><div id="learn" class="learn muted">None yet.</div></div>
+  <button id="site" class="g">Open InternSearch</button>
+</div>
+<script src="popup.js"></script>
+</body>
+</html>

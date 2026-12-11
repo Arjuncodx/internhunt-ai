@@ -1,0 +1,36 @@
+<!doctype html>
+<!-- Test page for extension/fill.js: Internshala's "Apply now" form, where the cover letter is a Quill editor
+     (a contenteditable div, not a textarea). Open via the repo-files server: http://127.0.0.1:8767/tests/internshala_cover.html
+     A stub of the chrome.* API stands in for the extension; window.__fill() runs the autofill. -->
+<html><head><meta charset="utf-8"><title>Internshala cover letter test</title>
+<style>body{font-family:system-ui;max-width:640px;margin:30px auto}.form-group{margin:18px 0}.ql-editor{min-height:80px;border:1px solid #ccc;padding:8px}.ql-editor.ql-blank::before{content:attr(data-placeholder);color:#999;font-style:italic}</style>
+<script>
+  const listeners = [];
+  window.chrome = {
+    storage: { local: { get: (_, cb) => cb({ profile: { email: "test@example.com", first_name: "Test", why_hire: "I build data products with Python and SQL." }, custom: [], jobs: [] }), set: () => {} } },
+    runtime: {
+      getManifest: () => ({ version: "test" }),
+      sendMessage: (m, cb) => { if (m.type === "whoami") cb && cb({}); if (m.type === "fill-all") listeners.forEach((l) => l({ type: "fill" })); },
+      onMessage: { addListener: (f) => listeners.push(f) },
+    },
+  };
+  window.__fill = () => listeners.forEach((l) => l({ type: "fill" }));
+</script>
+</head><body>
+<h2>Apply now</h2>
+<form>
+  <div class="form-group">
+    <label for="name">Full name</label> <input id="name" name="name">
+  </div>
+  <div class="form-group" id="cover_letter_container">
+    <label class="cover_letter_label">Cover letter</label>
+    <div class="cover_letter_sub_heading">Why should you be hired for this role?</div>
+    <div id="cover_letter_holder" class="ql-container ql-snow">
+      <div class="ql-editor ql-blank" contenteditable="true" data-gramm="false"
+        data-placeholder="Test, employers see the answer to this question even before they view your resume."><p><br></p></div>
+    </div>
+    <textarea name="cover_letter" id="cover_letter" style="display:none"></textarea>
+  </div>
+</form>
+<script src="/extension/fill.js"></script>
+</body></html>

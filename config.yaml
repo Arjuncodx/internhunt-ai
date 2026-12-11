@@ -1,0 +1,392 @@
+# ---------------------------------------------------------------
+# Hunter config for Arjun A. Edit freely; secrets live in .env (local) or GitHub Actions secrets.
+# ---------------------------------------------------------------
+
+# dry_run = find, filter and score jobs, build drafts, but NEVER send any email.
+# preview = emails go only to REVIEW_TO (your own inbox), never to recruiters.
+# live    = real sending. Also needs HUNTER_ALLOW_SEND=yes, so it can't happen by accident.
+mode: live                       # sending works (needs GMAIL_APP_PASSWORD and HUNTER_ALLOW_SEND=yes in .env)
+require_approval: true           # NOTHING is sent until you press Approve & send in the web app
+packs_enabled: true              # build a tailored email + cover note for every strong match
+preview_per_day: 5
+
+timezone: Asia/Kolkata
+send_window_hours: [9, 20]       # applications go out only between 09:00 and 20:00 IST
+report_hour: 21
+# Shared marks: Applied / Not interested / answers made on the website are saved (encrypted) as comments on this
+# locked issue, so everyone using the website sees the same thing at once. See hunter/sync.py.
+github_repo: Arjuncodx/internsearch
+sync_issue: 1
+
+report:
+  email: false                   # no update / daily summary emails: everything (questions, apply-yourself) is on the website
+  update_every_hours: 1          # (when email: true) after every hourly run: email you what was sent / what needs you
+  daily_summary_hour: 21         # (when email: true) full daily summary email once a day
+  email_to: arjun192005@gmail.com
+
+# Hourly loop (runs inside the web app, or `python -m hunter loop`)
+schedule:
+  every_minutes: 60
+
+# Sending account. env_password = name of the secret in .env, not the value.
+accounts:
+  - id: main
+    email: arjun192005@gmail.com
+    env_password: GMAIL_APP_PASSWORD
+    tier: top
+    daily_cap: 25                # Gmail-safe volume for one-to-one applications
+    warmup_cap: 10               # first 7 days
+    per_run_cap: 4               # at most 4 applications per hourly run, spaced 40-110 s apart
+
+warmup_days: 7
+alerts_inbox: main               # inbox where LinkedIn / Naukri / Internshala / Wellfound / Unstop job alerts arrive
+followup_after_days: 5
+auto_followup: false             # no automatic follow-up emails
+company_cooldown_days: 30        # never email the same company again within 30 days (one role per company)
+min_score: 60                    # shown as a match in the web app
+auto_apply_score: 70             # only used if require_approval is false
+top_score: 85
+
+llm:
+  model: auto                    # auto = newest stable Gemini flash model
+  max_calls_per_run: 150
+  min_seconds_between_calls: 4.5
+
+# Title must contain one of these (lower-case substring match)
+roles:
+  include:
+    - ai engineer
+    - ai/ml
+    - ai ml
+    - ml engineer
+    - machine learning
+    - genai
+    - gen ai
+    - generative ai
+    - llm
+    - nlp
+    - " rag"
+    - data scien
+    - data analy
+    - analytics
+    - deep learning
+    - computer vision
+    - artificial intelligence
+    - "ai intern"
+    - "ml intern"
+    - " ai&"
+    - " ai &"
+    - ocr
+    - document ai
+    - automation
+    - prompt engineer
+    - applied scientist
+    - research engineer
+    - python
+    - backend
+    - fastapi
+    - full stack
+    - fullstack
+    - software engineer
+    - software developer
+    - sde
+    - " ai "
+    - " ai/"
+    - "(ai"
+    - robotics
+    - robot
+    - " ros"
+    - autonomous
+    - perception
+    - embedded
+    - iot
+    - data engineer
+    - mlops
+    - devops
+    - cloud
+    - web developer
+    - frontend
+    - front end
+    - front-end
+    - react
+    - node
+    - django
+    - flask
+    - developer intern
+    - software intern
+    - engineering intern
+    - technology intern
+    - tech intern
+    - it intern
+    - research intern
+    - trainee engineer
+    - graduate engineer trainee
+    - chatbot
+    - conversational
+    - gis
+    - geospatial
+  exclude:
+    - senior
+    - sr.
+    - " sr "
+    - lead
+    - principal
+    - staff
+    - manager
+    - director
+    - head of
+    - architect
+    - vp
+    - "10+ years"
+    - "5+ years"
+    - "4+ years"
+    - "3+ years"
+    - " iii"
+    - "-iii"
+    - " ii,"
+    - "sde 3"
+    - "sde-3"
+    - "engineer 3"
+    - "engineer iii"
+    - " sales"
+    - "sales "
+    - account executive
+    - marketing
+    - recruit
+    - talent acquisition
+    - customer success
+    - business development
+    - contributor
+    - annotator
+    - one-time task
+    - freelance
+    - operations monitor
+    - "record videos"
+    - "3-5 y"
+    - "4-6 y"
+    - "5-8 y"
+
+levels:
+  prefer: [intern, internship, trainee, fresher, graduate, entry level, junior, "0-1", "0-2", associate, new grad]
+
+company_preference:              # startups + AI companies first, big IT services last (added to the match score)
+  boost: {ai_company: 10, startup: 8, product_midsize: 3}
+  penalty: {big_it_services: -25, big_tech: -5, conglomerate: -15}
+  big_it_names: [tcs, tata consultancy, infosys, wipro, cognizant, hcl, accenture, capgemini, tech mahindra, ltimindtree,
+                 mindtree, ibm, deloitte, ey, kpmg, pwc, genpact, mphasis, hexaware, persistent, cgi, dxc, virtusa,
+                 ust global, l&t technology, birlasoft, coforge, sonata, zensar, mastek, syntel, igate]
+
+freshness:
+  max_age_days: 21                # older postings are hidden
+  careers_max_age_days: 120       # openings still listed on a company's own careers page / job board
+  boost_days: 3                   # +5 score if posted within this many days
+  unknown_date: keep
+
+locations:
+  # Remote: any location (except remote jobs only open to residents of another country, e.g. "Remote (US)").
+  # On-site / hybrid: only South India (south_india_words below). Everything else is filtered out.
+  onsite_only_south_india: true
+  india_only: true
+  boost:
+    india: 0
+    south_india: 5
+    remote: 5
+    tamil_nadu: 5
+  south_india_words: [tamil nadu, chennai, madurai, coimbatore, trichy, tiruchirappalli, salem, tirunelveli, hosur, vellore,
+                      erode, tiruppur, thanjavur, kanchipuram, chengalpattu, sriperumbudur, karnataka, bengaluru, bangalore,
+                      mysore, mysuru, mangalore, mangaluru, manipal, hubli, hubballi, belgaum, belagavi, davangere, kerala,
+                      kochi, cochin, ernakulam, trivandrum, thiruvananthapuram, kozhikode, calicut, thrissur, kollam,
+                      technopark, infopark, kakkanad, telangana, hyderabad, secunderabad, warangal, andhra pradesh,
+                      visakhapatnam, vizag, vijayawada, guntur, tirupati, amaravati, puducherry, pondicherry,
+                      mangalagiri, nellore, kakinada, rajahmundry, kurnool, anantapur, karimnagar, nizamabad,
+                      nagercoil, thoothukudi, tuticorin, dindigul, karur, namakkal, kumbakonam, karaikal, kottayam,
+                      kannur, palakkad, alappuzha, malappuram, udupi, shivamogga, shimoga, tumakuru, tumkur,
+                      kalaburagi, gulbarga, ballari, bellary]
+  india_words: [india, bengaluru, bangalore, chennai, madurai, coimbatore, hyderabad, pune, mumbai,
+                delhi, noida, gurugram, gurgaon, kolkata, kochi, ahmedabad, jaipur, lucknow, indore,
+                bhopal, chandigarh, mohali, trivandrum, thiruvananthapuram, trichy, nagpur, raipur, dehradun,
+                bhubaneswar, visakhapatnam, vizag, mysore, mysuru, mangalore, salem, tirunelveli, karnataka,
+                maharashtra, telangana, tamil nadu, kerala, gujarat, andhra pradesh, madhya pradesh, uttar pradesh,
+                west bengal, rajasthan, haryana, punjab, bihar, odisha, orissa, assam, jharkhand, chhattisgarh,
+                uttarakhand, himachal, goa, tripura, meghalaya, manipur, nagaland, mizoram, sikkim, arunachal,
+                jammu, kashmir, ladakh, puducherry, pondicherry, new delhi, ncr, ghaziabad, faridabad, navi mumbai,
+                thane, surat, vadodara, rajkot, gandhinagar, nashik, aurangabad, solapur, kolhapur, amravati,
+                vijayawada, guntur, warangal, tirupati, madurai, erode, tiruppur, thanjavur, kanpur, varanasi,
+                prayagraj, agra, meerut, patna, ranchi, guwahati, shillong, siliguri, durgapur, cuttack, jamshedpur,
+                udaipur, jodhpur, ludhiana, amritsar, jalandhar, srinagar, jammu, shimla, panaji, kozhikode, calicut,
+                thrissur, kollam, manipal, hubli, belgaum, belagavi, davangere, gulbarga, mehsana, anand, bharuch]
+  tamil_nadu_words: [chennai, madurai, coimbatore, trichy, tiruchirappalli, salem, tirunelveli, tamil nadu, hosur, vellore,
+                     erode, tiruppur, thanjavur, kanchipuram, chengalpattu, sriperumbudur, nagercoil, thoothukudi,
+                     tuticorin, dindigul, karur, namakkal, kumbakonam]
+  remote_words: [remote, work from home, wfh, anywhere, distributed, worldwide, global]
+  foreign_words: [united states, " usa", " us)", "(us", "u.s.", us timezone, americas, canada, europe, " eu", " uk", united kingdom,
+                  london, germany, berlin, france, paris, spain, netherlands, switzerland, austria, poland, ireland, emea,
+                  latam, brazil, mexico, australia, singapore, japan, " cet", " est", " pst"]
+
+adzuna:
+  queries: ["ai engineer intern", "machine learning intern", "generative ai intern", "llm engineer",
+            "data science intern", "nlp intern", "python ai developer fresher", "ai engineer fresher",
+            "data analyst intern"]
+  max_days_old: 7
+  pages: 1
+  run_hours: [9, 14]
+
+jsearch:                          # Google Jobs via RapidAPI (covers LinkedIn/Indeed/Naukri/Glassdoor listings legally)
+  base: "https://jsearch.p.rapidapi.com"
+  paths: ["/search-v2", "/search"]
+  queries:                        # free plan = 200 calls/month: 6 queries, at most once per 20 h (~180/month)
+    - {q: "AI ML intern in Bengaluru", country: in}
+    - {q: "AI engineer fresher in Bengaluru", country: in}
+    - {q: "machine learning data science intern in Chennai", country: in}
+    - {q: "AI ML intern in Hyderabad", country: in}
+    - {q: "remote AI ML internship", country: in}
+    - {q: "robotics software intern in India", country: in}
+  date_posted: week
+  pages: 1
+  run_hours: [9, 15]
+
+remote_boards:                    # free public remote-job APIs, worldwide
+  keywords: [machine learning, ml, ai, llm, nlp, genai, generative, rag, data scien, python, ocr, computer vision,
+             robotics, data engineer, data analy, backend, full stack, software engineer, developer, intern, junior]
+
+# Indian internship / startup sites read directly. Only pages their robots.txt allows; no login, ever.
+india_sites:
+  unstop_queries: [machine learning, artificial intelligence, data science, python developer, robotics, generative ai]
+  internshala_pages:              # category listing pages (internshala.com/internships/<page>/)
+    - machine-learning-internship
+    - artificial-intelligence-ai-internship
+    - data-science-internship
+    - python-django-internship
+    - robotics-internship
+    - software-development-internship
+    - computer-vision-internship
+    - natural-language-processing-nlp-internship
+    - web-development-internship
+    - data-analytics-internship
+  internshala_depth: 2            # also read page 2 of every category above
+  internshala_wfh: true           # + the work-from-home (remote) page of every category
+  internshala_city_pages: [machine-learning-internship, data-science-internship, artificial-intelligence-ai-internship,
+                           python-django-internship, software-development-internship]
+  internshala_cities: [chennai, bangalore, hyderabad, madurai, coimbatore, kochi]   # <category>-in-<city> pages
+  internshala_job_pages:          # fresher jobs (internshala.com/jobs/<page>/)
+    - machine-learning-jobs
+    - data-science-jobs
+    - python-django-jobs
+  yc_pages: [software-engineer, science]   # ycombinator.com/jobs/role/<page> (YC startups)
+
+prefer:
+  internship_boost: 6             # internships rank above jobs (added to the match score)
+
+# LinkedIn, Indeed, Naukri, Glassdoor listings (sources/portals.py, JobSpy; no login). Searches rotate: each run does
+# `searches_per_run` of them, so every search below runs about every (sites x queries x locations / searches_per_run) hours.
+portals:
+  enabled: true
+  sites: [linkedin, indeed, naukri, glassdoor]
+  queries: ["AI ML intern", "data science intern", "software developer intern", "python developer fresher"]
+  locations: [Bengaluru, Chennai, Hyderabad, Kochi, Coimbatore, India]
+  searches_per_run: 8
+  results_per_search: 20
+  hours_old: 96
+  pause_seconds: 4
+  budget_seconds: 360
+
+# "We are hiring" posts (sources/posts.py): Telegram channels + web search (LinkedIn posts, X, startup pages).
+# The AI reads each post and pulls out company, role, stipend, duration, HR email and apply link.
+posts:
+  enabled: true
+  max_age_days: 7
+  max_posts_per_run: 80
+  telegram_channels: [cs_algo, internfreak, goyalarsh, jobs_and_internships_updates, dot_aware]
+  # needs TAVILY_API_KEY (free 1,000/month, no card: app.tavily.com) or SERPER_API_KEY. 4 searches x 6 runs a day = ~720/month
+  searches_per_run: 4
+  search_hours: [8, 11, 14, 17, 20, 23]
+  search_queries:
+    - 'site:linkedin.com/posts hiring intern "machine learning" OR "AI" OR "data science" email resume Bangalore OR Chennai OR Hyderabad'
+    - 'site:linkedin.com/posts "we are hiring" interns AI ML startup "send your resume" OR "share your CV" India'
+    - 'site:linkedin.com/posts hiring "python developer" OR "software developer" intern fresher email Chennai OR Coimbatore OR Kochi'
+    - 'site:linkedin.com/posts "remote internship" AI OR "machine learning" OR "data science" stipend email'
+    - 'startup hiring "AI intern" OR "ML intern" Bengaluru stipend "apply" careers'
+    - 'startup "we are hiring" "data science intern" OR "AI engineer intern" Chennai OR Hyderabad OR Kochi stipend'
+    - 'site:x.com hiring intern AI ML India "DM" OR "email" OR "apply"'
+    - 'site:naukri.com OR site:indeed.com OR site:glassdoor.co.in "machine learning intern" OR "AI intern" Bangalore Chennai'
+    - 'site:wellfound.com OR site:cutshort.io OR site:instahyre.com AI ML intern India'
+    - 'docs.google.com/forms hiring intern AI ML data science 2026 India startup'
+
+# Startup careers pages (any site). Job postings marked up for Google (schema.org JobPosting) are read
+# from these pages. Add a startup:  - https://example.com/careers
+career_pages: []
+
+# Careers-page crawler (hunter/sources/careers_crawl.py): watches the careers page / job board of thousands of
+# companies. Companies come from companies.yaml, YC (India), Wikidata (Indian IT companies), GitHub startup lists
+# and job boards found in the Common Crawl index (see docs/SOURCES.md). robots.txt is always obeyed; no login.
+careers_crawl:
+  max_companies_per_run: 1500     # companies checked per hourly run (the rest wait their turn)
+  minutes_per_run: 10             # stop starting new checks after this
+  workers: 24                     # sites read in parallel (each site still gets one request at a time)
+  seconds_between_requests_per_site: 2.0
+  seconds_between_requests_per_api: 0.5   # job-board APIs (Lever, Greenhouse, Keka...) that serve many companies
+  max_new_sites_per_run: 600      # websites whose careers page is looked for per run (South India first)
+  max_pages_per_new_site: 8       # pages tried when looking for a careers page
+  details_per_page: 10            # new openings in your roles opened per company for description/location/date
+  hours_if_relevant: 8            # re-check soon when a company has openings in your roles
+  hours_if_india: 24
+  hours_if_foreign_only: 144
+  hours_if_empty: 72
+  max_fails: 6                    # unreadable this many times in a row -> stop checking
+  discovery_every_days: 7         # re-read the company lists weekly
+  discovery_minutes: 6
+  commoncrawl_collections: 12     # Common Crawl snapshots read, newest first (each found different companies;
+                                  # read a little each run, remembered, so later runs carry on)
+  commoncrawl_pages_per_target: 10
+  extra_sites: []                 # any company website: - https://example.com
+  github_lists:                   # raw URLs of public startup lists (markdown or JSON)
+    - https://raw.githubusercontent.com/hemanth/bangalore-startups/master/startups.json
+    - https://raw.githubusercontent.com/pHequals7/isjb/main/data/accel.json
+    - https://raw.githubusercontent.com/pHequals7/isjb/main/data/peakxv.json
+    - https://raw.githubusercontent.com/pHequals7/isjb/main/data/lightspeed.json
+    - https://raw.githubusercontent.com/pHequals7/isjb/main/data/nexus.json
+    - https://raw.githubusercontent.com/pHequals7/isjb/main/data/bessemer.json
+    - https://raw.githubusercontent.com/pHequals7/isjb/main/data/gc.json
+    - https://raw.githubusercontent.com/pHequals7/isjb/main/data/blume.json
+    - https://raw.githubusercontent.com/amit0rana/Indian-Startups/master/Indian-Web-and-Mobile-Commerce.md
+    - https://raw.githubusercontent.com/rideIT/IndianStartUpsHiring/master/README.md
+    - https://raw.githubusercontent.com/harshamv/Bangalore-startups-companies-list/master/README.md
+    - https://raw.githubusercontent.com/AshutoshMore142k4/pune_hiring_startups/main/seed/companies.csv
+    # Fliar BI India startup funding sample (CC BY-NC 4.0, attribution "Fliar BI"): ~2,160 funded Indian startups
+    - https://raw.githubusercontent.com/Busineessfree/india-startup-funding/main/india_startup_funding_sample.csv
+    # South India (company name, website, careers link; facts only, no descriptions copied)
+    - {url: "https://raw.githubusercontent.com/shivtchandra/hydstartuplist/HEAD/data/startups.json", city: Hyderabad}
+    - {url: "https://raw.githubusercontent.com/shivtchandra/hydstartuplist/HEAD/data/ats-boards.json", city: Hyderabad}
+    - {url: "https://raw.githubusercontent.com/Amarendar112/hyderabad-startups-map/HEAD/public/hyderabad_startups_list.csv", city: Hyderabad}
+    # hemant2ai/India-Startups-Hiring (MIT): YC India, Rainmatter, Peak XV Surge, Shark Tank startups with careers links
+    - https://raw.githubusercontent.com/hemant2ai/India-Startups-Hiring/HEAD/India_Startups_Directory.csv
+
+source_minutes:                   # sources run side by side; one that takes longer is skipped for that run
+  default: 12
+  careers: 20                     # company-list refresh (<= 6 min) + careers crawl (<= 10 min)
+
+# Course sellers, training institutes and certificate mills that post "internships" (usually to sell a course or
+# charge for the certificate later). Company names below are always dropped; names with words like Training,
+# Academy, Institute, EduTech, Skills, Careers, Placement are dropped by the rule filter too, and the AI check
+# rejects any listing that is really a course (filtering.course_check, scoring "training_company").
+paid_course_filter:
+  companies: [mhtechin, training basket, codeatrix, codsoft, oasis infobyte, prodigy infotech, codealpha, cognifyz,
+              technohacks, internpe, codtech, codtech it solutions, bharat intern, unified mentor, main flow services,
+              elitetech, elite tech intern, suvidha foundation, ybi foundation, edunet, eduskills, verzeo, corizo,
+              skillvertex, pantech, pantech prolabs, internshala trainings, intern career, interncareer, learnflu,
+              letsgrowmore, the sparks foundation, sparks foundation, techplement, cipherbyte, infobyte, zidio,
+              zidio development, novanectar, hex softwares, inlighn tech, slash mark, ai variant, devtown,
+              coding blocks, coding ninjas, great learning, upgrad, simplilearn, intellipaat, edureka, scaler,
+              almabetter, newton school, masai, geekster, pw skills, physics wallah, skill lync, skill-lync,
+              internship studio, techversant infotech, takeoff edu, takeoff projects, 1stop, 1stop.ai, ineuron,
+              learnbay, imarticus, nxtwave, ccbp, guvi, besant technologies, qspiders, jspiders, pyspiders,
+              naresh it, durgasoft, sevya, iiht, jetking, aptech, niit, uncodemy, ducat, techno edge,
+              grras, grras solutions, cetpa, cetpa infotech, softcrayons, appwars, pantech elearning, kodnest,
+              kodilla, i-medita, sinergia, fireblaze, datamites, 360digitmg, excelr, boston institute of analytics,
+              ivy professional school, analytixlabs, learnvern, tutedude, internsathi, hackveda, techienest,
+              verzeo, edubridge, aiml genie]
+
+notify:
+  telegram_new_matches: true      # every new match (score >= min_score) goes to the Telegram group once
+  min_score: 60
+  max_per_message: 15
