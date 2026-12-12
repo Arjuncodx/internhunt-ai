@@ -118,6 +118,11 @@ Ranking: every job that passes the filters shows at once with a keyword **estima
 - **Nothing is sent to companies.** Each application is saved in your **Gmail Drafts** (email + resume attached).
   Open it from the website (**Review & send in Gmail**), change anything, press Send. Delete the draft to skip.
   The next run sees what you sent or deleted.
+- **Two computers, one Applied list**: whatever you or a helper do on the website (I applied, the Autofill extension
+  seeing a form submitted, a Startups mark) shows on every other computer within 20 seconds and posts to the Telegram
+  group. A company either of you applied to shows **Already applied to …** on its other jobs, and the website asks before a
+  second application there; the hourly mailer never writes to it again for 30 days. This needs the `SYNC_TOKEN` secret
+  (a GitHub token that can only write this repo's issues) and the locked sync issue named in `config.yaml` (`sync_issue`).
 - **Several people, one website**: everyone opens the same GitHub website, so you all see the same jobs. **I applied**,
   **Not interested** and answers to questions are shared at once: each one is saved as an encrypted comment on the
   locked issue #1, every open website checks it every 20 seconds, and the hourly run stores them in the database

@@ -446,6 +446,11 @@ def _recently_emailed(con, company, addr, job_id_):
                          (job_id_, today_str(), days)):
         if (addr and r["to_addr"] == addr) or _co(r["company"]) == _co(company):
             return True
+    from . import applied as _applied  # applied any other way, by you or a helper (site, extension, Gmail, website marks)
+    seen = _applied.applied_companies(con, days)
+    dom = addr.rsplit("@", 1)[-1].lower() if "@" in (addr or "") else ""
+    if (company or "").strip().lower() in seen or (dom and dom not in _applied.FREE_MAIL and "site:" + _applied._base_domain(dom) in seen):
+        return True
     return _emailed_in_gmail(addr)
 
 
@@ -695,13 +700,35 @@ def apply_shared(con):
         log.warning("reading website marks failed: %s", e)
         return 0
     n = 0
+    from . import applied as _applied
+    _applied.setup(con)
     for r in recs:
+        tag = f"sync:{r['_cid']}:{r.get('id') or r.get('key') or r.get('code')}:{r['what']}"
+        if r["what"] == "startup" and r.get("key") and not meta_get(con, tag):
+            try:  # Startups page: emailed / applied / saved / skip, by anyone on the website
+                from . import startups as _startups
+                _startups.set_state(con, r["key"], r.get("state") or "")
+                n += 1
+            except Exception as e:
+                log.info("shared startup mark %s skipped: %s", r.get("key"), e)
+            meta_set(con, tag, now_ist().isoformat())
+            continue
+        if r["what"] == "applied" and r.get("id") and not meta_get(con, tag) \
+                and not con.execute("SELECT 1 FROM jobs WHERE id=?", (r["id"],)).fetchone():
+            o = con.execute("SELECT * FROM openings WHERE id=?", (r["id"],)).fetchone()
+            if o:  # a role on the Companies / Startups pages
+                who = (r.get("by") or "").strip()
+                _applied.record(con, o["company_key"], o["company"], o["id"], o["title"], o["url"],
+                                f"{who} marked it applied" if who else "manual")
+                n += 1
+                meta_set(con, tag, now_ist().isoformat())
+                continue
         if r["what"] not in ("applied", "skipped", "answered"):
             continue  # e.g. "profile": the shared Profile page, used only by the website
-        tag = f"sync:{r['_cid']}:{r.get('id') or r.get('code')}:{r['what']}"
         if meta_get(con, tag):
             continue
-        jid = r.get("id") if r.get("id") and con.execute("SELECT 1 FROM jobs WHERE id=?", (r["id"],)).fetchone()             else _by_code(con, r.get("code") or "")
+        jid = r.get("id") if r.get("id") and con.execute("SELECT 1 FROM jobs WHERE id=?", (r["id"],)).fetchone() \
+            else _by_code(con, r.get("code") or "")
         if jid and _mark(con, jid, r["what"], r.get("answers")):
             n += 1
         meta_set(con, tag, now_ist().isoformat())

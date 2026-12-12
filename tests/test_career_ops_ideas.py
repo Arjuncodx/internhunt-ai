@@ -260,3 +260,27 @@ def test_gmail_marks_sent_and_confirmed_applications():
     assert st == {"gm1": "applied", "gm2": "applied", "gm3": st["gm3"]} and st["gm3"] != "applied"
     keys = applied.by_company(con)
     assert "site:shenll.com" in keys and any(k.startswith("name:iamneo") for k in keys)
+
+
+# ---------------------------------------------------------------- two computers, one Applied list
+def test_helper_marks_reach_applied_list_and_block_repeats(monkeypatch):
+    from hunter import applied, openings, pipeline, startups, sync
+    con = connect()
+    applied.setup(con)
+    con.executescript(openings.SCHEMA) if hasattr(openings, "SCHEMA") else openings.setup(con)
+    startups.setup(con) if hasattr(startups, "setup") else None
+    con.execute("""INSERT OR REPLACE INTO openings (id, company_key, company, title, url, first_seen, last_seen)
+                   VALUES ('op9', 'site:zentrix.ai', 'Zentrix', 'ML Intern', 'https://zentrix.ai/jobs/1', '2026-12-01', '2026-12-12')""")
+    con.execute("""INSERT OR REPLACE INTO jobs (id, company, title, url, source, status, found_at, contact_email, domain)
+                   VALUES ('zx2', 'Zentrix', 'Data Intern', 'https://x/zx2', 'test', 'scored', '2026-12-01', 'hr@zentrix.ai', 'zentrix.ai')""")
+    con.commit()
+    recs = [{"what": "applied", "id": "op9", "code": "", "at": 1, "by": "Apshana", "_cid": 501}]
+    monkeypatch.setattr(sync, "comments", lambda *a, **k: [])
+    monkeypatch.setattr(sync, "records", lambda cs, k: recs)
+    monkeypatch.setattr(sync, "key", lambda *a: b"k" * 32)
+    assert pipeline.apply_shared(con) == 1
+    e = applied.by_company(con).get("site:zentrix.ai")
+    assert e and "Apshana" in e["how"]
+    # the Jobs page warns on Zentrix's other job, and the hourly mailer won't write to Zentrix again
+    assert "zentrix" in applied.applied_companies(con)
+    assert pipeline._recently_emailed(con, "Zentrix", "hr@zentrix.ai", "zx2")

@@ -136,6 +136,37 @@ def by_company(con):
     return out
 
 
+def applied_companies(con, days=60):
+    """{lowercase company name or "site:<domain>": {"at", "how"}} for every company applied to in the last `days` days,
+    by you or a helper, any way (Gmail, the extension, "I applied", the Jobs, Companies and Startups pages)."""
+    from datetime import timedelta as _td
+    cut = (now_ist() - _td(days=days)).isoformat()
+    names = {}
+    for r in con.execute("SELECT key, name, domain FROM companies WHERE status='tracked'"):
+        names[r["key"]] = (r["name"] or "", (r["domain"] or "").removeprefix("www."))
+    if con.execute("SELECT 1 FROM sqlite_master WHERE name='startups'").fetchone():
+        for r in con.execute("SELECT key, company_key, name FROM startups"):
+            names.setdefault(r["company_key"] or r["key"], (r["name"] or "", r["key"]))
+    out = {}
+    for key, e in by_company(con).items():
+        if (e.get("at") or "") < cut:
+            continue
+        hit = {"at": e.get("at") or "", "how": e.get("how") or ""}
+        name, dom = names.get(key, ("", ""))
+        if key.startswith("site:"):
+            dom = dom or key[5:]
+        if key.startswith("name:"):
+            name = name or key[5:].replace("-", " ")
+        if name:
+            out[name.strip().lower()] = hit
+        if dom:
+            out["site:" + dom] = hit
+    for r in con.execute("SELECT company, at, how FROM applications WHERE at >= ?", (cut,)):
+        if r["company"]:
+            out.setdefault(r["company"].strip().lower(), {"at": r["at"], "how": HOW.get(r["how"], r["how"])})
+    return out
+
+
 def detect_startup_emails(con, limit=80):
     """Startups whose public address got an email from you (Gmail Sent): marked Emailed, so they move to the
     Applied list by themselves."""

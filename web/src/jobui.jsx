@@ -88,7 +88,23 @@ export function stage(r, opened) {
   return "apply";
 }
 
+// a company you or a helper already applied to: say so, and ask before applying there again
 export function MainButton({ r, st, act, small }) {
+  if (!r.co_applied || st === "applied") return <MainButton0 r={r} st={st} act={act} small={small} />;
+  const when = r.co_applied.at ? new Date(r.co_applied.at).toLocaleDateString(undefined, { day: "numeric", month: "short" }) : "";
+  const again = (fn) => (x) => {
+    if (confirm(`${r.company} was already applied to${when ? ` on ${when}` : ""} (${r.co_applied.how || "applied"}). Applying again to the same company usually hurts. Apply anyway?`)) fn(x);
+  };
+  const a2 = { ...act, apply: again(act.apply), compose: again(act.compose), send: again(act.send) };
+  return (
+    <span className="inline-flex flex-wrap items-center gap-2">
+      <span className="chip bg-amber-50 py-1 text-amber-800" title={r.co_applied.how || ""}><CheckCircle2 className="h-3.5 w-3.5" /> Already applied to {r.company}{when ? ` · ${when}` : ""}</span>
+      <MainButton0 r={r} st={st} act={a2} small={small} />
+    </span>
+  );
+}
+
+function MainButton0({ r, st, act, small }) {
   const cls = small ? "!px-3 !py-1.5" : "";
   const stop = (fn) => (e) => { e.stopPropagation(); fn(); };
   if (st === "applied") return <span className="chip bg-emerald-50 py-1 text-emerald-700"><CheckCircle2 className="h-3.5 w-3.5" /> Applied</span>;

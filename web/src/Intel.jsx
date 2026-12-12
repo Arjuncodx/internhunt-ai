@@ -265,6 +265,11 @@ export default function Companies({ api, act: act0, opened = {}, go, initialTab,
   const closePick = useCallback(() => setPick(null), []);
   // roles you applied to in this browser (shown at once, and on the GitHub site where the app can't be told)
   const [mine, setMine] = useState(() => new Set(Object.entries(marks.all()).filter(([, x]) => x.what === "applied").map(([k]) => k)));
+  useEffect(() => {  // a helper marked a role applied on their computer: it shows here within 20 seconds
+    const upd = () => setMine(new Set(Object.entries(marks.all()).filter(([, x]) => x.what === "applied").map(([k]) => k)));
+    addEventListener("is-shared", upd);
+    return () => removeEventListener("is-shared", upd);
+  }, []);
   const [undone, setUndone] = useState(() => new Set());
   const [of, setOf] = useState({ q: "", min: 60, region: "", kind: "", fresh: false });
   useEffect(() => {

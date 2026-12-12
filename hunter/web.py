@@ -380,6 +380,19 @@ def jobs(min_score: int = 0, include_hidden: bool = False):
     finally:
         con.close()
     rows = [_job_out(r) for r in rows if (r["score"] or 0) >= min_score and company_check.key(r["company"]) in ok]
+    try:  # company already applied to (you or a helper, any way): the website warns before a second application
+        from . import applied as _applied
+        con = connect()
+        try:
+            seen = _applied.applied_companies(con)
+        finally:
+            con.close()
+        for r in rows:
+            hit = seen.get((r.get("company") or "").strip().lower()) or seen.get("site:" + (r.get("domain") or "").removeprefix("www."))
+            if hit and r.get("user_status") != "applied":
+                r["co_applied"] = hit
+    except Exception as e:
+        log.warning("applied companies for jobs failed: %s", e)
     try:  # the transparent resume match (matching.py) next to the AI fit score
         from . import intel
         con = connect()

@@ -4,7 +4,7 @@ import {
   ExternalLink, EyeOff, FileText, GraduationCap, Info, Lock, Mail, MapPin, MessageSquare, Plus, Puzzle,
   RefreshCw, Search, Send, Sparkles, Trash2, Upload, User, Wallet, X, Zap,
 } from "lucide-react";
-import { DOC_TAGS, IMPORTANT, LS, SECTIONS, askExt, b64Url, extVersion, files, marks, postExt, profileSync, shared, toB64 } from "./store.js";
+import { DOC_TAGS, IMPORTANT, LS, SECTIONS, askExt, b64Url, extVersion, files, marks, postExt, profileSync, shared, startupMarks, toB64, who } from "./store.js";
 import Find from "./Find.jsx";
 import { Facts, HowLine, JobRow, KIND, Logo, MainButton, Match, daysOld, isRemote, placeOf, stage } from "./jobui.jsx";
 import CareersBoard from "./CareersBoard.jsx";
@@ -886,6 +886,14 @@ export default function App() {
       ...(m[r.id]?.answered && r.status === "needs_info" ? { status: "queued", needs_info: [] } : {}),
       ...(m[r.id]?.what === "applied" ? { user_status: "applied", marked_at: new Date(m[r.id].at).toISOString() } : {}) }))
     .sort((a, b) => (a.est - b.est) || (b.score || 0) - (a.score || 0)), [rawJobs, queues, m]);
+  // a company you or a helper already applied to: its other jobs say so, so nobody applies there twice
+  const coApplied = useMemo(() => {
+    const c = {};
+    for (const r of jobs || []) if (r.user_status === "applied") c[(r.company || "").trim().toLowerCase()] = { at: r.marked_at || "", how: marks.by(r.id) ? `${marks.by(r.id)} marked it applied` : "marked applied" };
+    return c;
+  }, [jobs]); // eslint-disable-line react-hooks/exhaustive-deps
+  const jobsShown = useMemo(() => jobs && jobs.map((r) => (r.user_status !== "applied" && !r.co_applied && coApplied[(r.company || "").trim().toLowerCase()]
+    ? { ...r, co_applied: coApplied[(r.company || "").trim().toLowerCase()] } : r)), [jobs, coApplied]);
   // changes not yet saved online (no internet, or sharing not switched on)
   const pending = STATIC ? Object.values(m).filter((x) => !x.sharedOk).length : 0;
   // everyone's marks (you, your helpers): fetched every 20 seconds and when you come back to the tab
@@ -901,11 +909,18 @@ export default function App() {
             const n = marks.all();
             if (n[id] && n[id].at === x.at) { n[id].sharedOk = true; LS.set("is_marks", n); pushed = true; }
           }
+        for (const [key, x] of startupMarks.unsynced())  // Startups page marks that didn't get online before
+          if (await shared.push({ what: "startup", key, state: x.state, at: x.at, by: x.by || who.get() })) {
+            const n = startupMarks.all();
+            if (n[key] && n[key].at === x.at) { n[key].sharedOk = true; LS.set("is_startup_marks", n); }
+          }
         await profileSync.push();  // a profile change that didn't get online before
+        const before = shared.recs().length;
         const recs = await shared.pull();
         if (stop) return;
         if (recs) Pref.current.fromShared(profileSync.latest(recs));
         if ((recs && marks.merge(recs, codeToId)) || pushed) reload();
+        if (recs && recs.length !== before) dispatchEvent(new Event("is-shared"));  // Companies / Startups pages refresh
       } catch { /* offline: try again next time */ }
     };
     tickSync();
@@ -913,7 +928,7 @@ export default function App() {
     addEventListener("focus", tickSync);
     return () => { stop = true; clearInterval(t); removeEventListener("focus", tickSync); };
   }, [rawJobs]); // eslint-disable-line react-hooks/exhaustive-deps
-  const act = { ...useActions(toast, reload, P), open: setJob, find: (id) => (jobs || []).find((x) => x.id === id) };
+  const act = { ...useActions(toast, reload, P), open: setJob, find: (id) => (jobsShown || []).find((x) => x.id === id) };
 
   // Applications the Autofill extension saw you submit ("application submitted" on their page): marked applied
   // here automatically, so nobody has to press "I applied".
@@ -1004,12 +1019,12 @@ export default function App() {
       <main className="min-h-[70vh] px-4 py-6 md:px-6 md:py-8">
         {page === "startups" && <Startups api={api} isStatic={STATIC} toast={toast} P={P} />}
         {(page === "companies" || page === "careers") && <Companies api={api} act={act} opened={opened} go={go} isStatic={STATIC} toast={toast} initialTab={page === "careers" ? "careers" : null}
-          careers={<CareersBoard jobs={jobs} openJob={setJob} api={api} act={act} opened={opened} />} />}
+          careers={<CareersBoard jobs={jobsShown} openJob={setJob} api={api} act={act} opened={opened} />} />}
         <div className="mx-auto max-w-5xl md:px-2">
-          {page === "home" && <Home jobs={jobs} ov={ov} stats={stats} P={P} act={act} go={go} opened={opened} pending={pending} />}
-          {["find", "internships", "jobs", "browse"].includes(page) && <Find jobs={jobs} act={act} opened={opened} initialKind={page === "jobs" ? "fresher" : page === "internships" ? "internship" : null} />}
-          {page === "todo" && <Todo jobs={jobs} queues={queues} act={act} opened={opened} />}
-          {page === "applied" && <Applied apps={apps} jobs={jobs} act={act} pending={pending} />}
+          {page === "home" && <Home jobs={jobsShown} ov={ov} stats={stats} P={P} act={act} go={go} opened={opened} pending={pending} />}
+          {["find", "internships", "jobs", "browse"].includes(page) && <Find jobs={jobsShown} act={act} opened={opened} initialKind={page === "jobs" ? "fresher" : page === "internships" ? "internship" : null} />}
+          {page === "todo" && <Todo jobs={jobsShown} queues={queues} act={act} opened={opened} />}
+          {page === "applied" && <Applied apps={apps} jobs={jobsShown} act={act} pending={pending} />}
           {page === "profile" && <Profile P={P} toast={toast} />}
           {page === "autofill" && <Autofill P={P} />}
         </div>

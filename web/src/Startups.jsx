@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Bars, Funnel, Modal, scoreTone, when } from "./ui.jsx";
 import { ArrowUpRight, Bookmark, Check, ChevronDown, Copy, ExternalLink, Link2, Mail, MapPin, MessageCircle, Search, X } from "lucide-react";
+import { startupMarks } from "./store.js";
 
 // ================================================================ Startups
 // Every Indian startup whose own website was read (hunter/startups.py): what it does, where it is, the public emails
@@ -278,13 +279,18 @@ export default function Startups({ api, isStatic, toast, P }) {
   const close = useCallback(() => setSel(null), []);
 
   // fresher roles from the last month (or two) only; counts follow the window
+  const [shTick, setShTick] = useState(0);  // marks from the other computers (store.js startupMarks)
+  useEffect(() => { const u = () => setShTick((t) => t + 1); addEventListener("is-shared", u); return () => removeEventListener("is-shared", u); }, []);
   const all = useMemo(() => {
     const cut = Date.now() - days * 864e5;
-    return (d?.startups || []).map((s) => {
+    const sm = startupMarks.latest();
+    return (d?.startups || []).map((s0) => {
+      const x = sm[s0.key];
+      const s = x && x.at > (Date.parse(s0.user_at || "") || 0) ? { ...s0, user_state: x.state, user_at: x.state ? new Date(x.at).toISOString() : "", user_by: x.by } : s0;
       const rs = (s.roles || []).filter((r) => (new Date(r.posted_at || r.first_seen).getTime() || 0) >= cut);
       return { ...s, roles: rs, roles_count: rs.length, roles_good: rs.filter((r) => r.score >= 60).length, best_role: rs.length ? Math.max(...rs.map((r) => r.score)) : 0 };
     });
-  }, [d, days]);
+  }, [d, days, shTick]);
   const real = f.all ? all : all.filter((s) => s.genuine);
   const inState = (s) => f.state === "all" || (f.state === "south" ? STATES.includes(s.state) : s.state === f.state);
   // startups you emailed / applied to / heard back from live on their own tab, so the list shows only new ones
@@ -306,6 +312,8 @@ export default function Startups({ api, isStatic, toast, P }) {
   const cur = sel ? all.find((s) => s.key === sel) : null;
   const setState = (s, st) => {
     setD({ ...d, startups: d.startups.map((x) => (x.key === s.key ? { ...x, user_state: st, user_at: st ? new Date().toISOString() : "" } : x)) });
+    startupMarks.set(s.key, st);  // shared with the other computers (the website), kept for the hourly run
+    setShTick((t) => t + 1);
     if (!isStatic) api.post(`/api/startups/${encodeURIComponent(s.key)}/state`, { state: st }).catch(() => toast && toast("Couldn't save. Is the app running?"));
   };
   const reading = d?.counts?.new || 0;

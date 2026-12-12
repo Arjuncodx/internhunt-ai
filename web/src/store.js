@@ -47,7 +47,7 @@ export const marks = {
       m[id] = { ...m[id], answered: true };
     } else m[id] = { ...(m[id] || {}), what, code, at: Date.now(), sharedOk: false, ...(what === "answered" ? { answered: true } : {}) };
     LS.set("is_marks", m);
-    if (shared.on()) shared.push({ id, code, what, at: m[id].at, ...extra }).then((ok) => {
+    if (shared.on()) shared.push({ id, code, what, at: m[id].at, by: who.get(), ...extra }).then((ok) => {
       if (!ok) return;
       const n = marks.all();
       if (n[id] && n[id].at <= m[id].at) { n[id].sharedOk = true; LS.set("is_marks", n); }
@@ -74,6 +74,8 @@ export const marks = {
     return changed;
   },
   unsynced: () => Object.entries(marks.all()).filter(([, x]) => !x.sharedOk),
+  // who marked a role applied (from the shared log), for "Applied by Apshana"
+  by: (id) => { let b = ""; for (const r of shared.recs()) if (r.id === id && r.what === "applied" && r.by) b = r.by; return b; },
   opened: (id) => {
     const m = LS.get("is_opened", {});
     m[id] = Date.now();
@@ -126,6 +128,7 @@ ${job.url}` : text, disable_web_page_preview: "true" }),
     }).catch(() => {});
   },
   canWrite: () => !!S?.token,
+  recs: () => S?.cache?.recs || [],
   gh: (path, opt = {}) => fetch(`https://api.github.com/repos/${S.repo}/issues/${S.issue}${path}`, {
     ...opt, cache: "no-store",
     headers: { Accept: "application/vnd.github+json", ...(S.token ? { Authorization: `Bearer ${S.token}` } : {}), ...(opt.body ? { "Content-Type": "application/json" } : {}) },
@@ -248,3 +251,27 @@ export const SECTIONS = [
 export const IMPORTANT = ["full_name", "email", "phone_local", "city", "pincode", "dob", "gender", "college", "grad_year",
   "cgpa", "expected_stipend", "available_from", "duration", "linkedin"];
 export const DOC_TAGS = ["Certificate", "Marksheet / transcript", "ID proof", "Portfolio", "Other"];
+
+// ---------------------------------------------------------------- Startups page marks (emailed / applied / saved / skip)
+// Saved here at once and shared like the other marks, so every browser's Startups page shows the same Applied list.
+export const startupMarks = {
+  all: () => LS.get("is_startup_marks", {}),
+  set: (key, state) => {
+    const m = startupMarks.all();
+    m[key] = { state, at: Date.now(), by: who.get(), sharedOk: false };
+    LS.set("is_startup_marks", m);
+    if (shared.on()) shared.push({ what: "startup", key, state, at: m[key].at, by: who.get() }).then((ok) => {
+      if (!ok) return;
+      const n = startupMarks.all();
+      if (n[key] && n[key].at === m[key].at) { n[key].sharedOk = true; LS.set("is_startup_marks", n); }
+    });
+  },
+  unsynced: () => Object.entries(startupMarks.all()).filter(([, x]) => !x.sharedOk),
+  // newest mark per startup: this browser's and everyone's shared ones
+  latest: () => {
+    const out = {};
+    for (const r of shared.recs()) if (r.what === "startup" && r.key && (!out[r.key] || (r.at || 0) > out[r.key].at)) out[r.key] = { state: r.state || "", at: r.at || 0, by: r.by || "" };
+    for (const [k, x] of Object.entries(startupMarks.all())) if (!out[k] || x.at > out[k].at) out[k] = { state: x.state, at: x.at, by: x.by || "" };
+    return out;
+  },
+};
