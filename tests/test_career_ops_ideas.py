@@ -234,3 +234,29 @@ def test_paid_internship_means_they_pay_you():
     from hunter import filtering
     assert not filtering.asks_to_pay("Our 10-week paid internship program for students starts in June")
     assert not filtering.asks_to_pay("Expected Pay Amount:\xa0 \xa0 $25.00 USD Per Hour")
+
+
+# ---------------------------------------------------------------- Gmail marks applications: sent and confirmed
+def test_gmail_marks_sent_and_confirmed_applications():
+    from hunter import applied
+    con = connect()
+    con.execute("DELETE FROM applications") if con.execute("SELECT 1 FROM sqlite_master WHERE name='applications'").fetchone() else None
+    con.execute("""INSERT OR REPLACE INTO jobs (id, company, title, url, source, status, found_at, contact_email, domain)
+                   VALUES ('gm1', 'Shenll', 'Data Engineer (Microsoft Fabric / Databricks)', 'https://x/1', 'test', 'scored',
+                           '2026-12-01', '', 'shenll.com'),
+                          ('gm2', 'iamneo', 'Program Coordinator', 'https://x/2', 'test', 'scored', '2026-12-01', '', ''),
+                          ('gm3', 'Shenll', 'Sales Head', 'https://x/3', 'test', 'scored', '2026-12-01', '', 'shenll.com')""")
+    me = "me@gmail.com"
+    sent = [{"key": "<a@x>", "to": [("", "info@shenll.com")], "subject": "Application – Data Engineer (Microsoft Fabric / Databricks), Chennai | Arjun A",
+             "text": "Dear Shenll Engineering Team, I'm applying for the Data Engineer role", "files": ["Arjun_A_Resume.pdf"], "date": ""},
+            {"key": "<b@x>", "to": [("", "friend@gmail.com")], "subject": "Final Guide.pdf", "text": "unified application", "files": [], "date": ""}]
+    new = applied.from_sent(con, sent, me)
+    assert [c for c, _ in new] == ["Shenll"]
+    assert applied.from_sent(con, sent, me) == []  # the same email is recorded once
+    confs = [{"from": "no-reply@kekamail.com", "name": "iamneo Hiring team", "subject": "Application for Program Coordinator received",
+              "snippet": "Thank you for applying to iamneo for the role of Program Coordinator through our career portal.", "key": "<c@x>"}]
+    assert applied.from_confirmations(con, confs) == [("iamneo", "Program Coordinator")]
+    st = {r["id"]: r["user_status"] for r in con.execute("SELECT id, user_status FROM jobs WHERE id LIKE 'gm%'")}
+    assert st == {"gm1": "applied", "gm2": "applied", "gm3": st["gm3"]} and st["gm3"] != "applied"
+    keys = applied.by_company(con)
+    assert "site:shenll.com" in keys and any(k.startswith("name:iamneo") for k in keys)

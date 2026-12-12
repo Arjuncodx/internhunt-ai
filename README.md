@@ -89,6 +89,11 @@ Developer mode > **Load unpacked** > choose the unzipped folder, or `D:\internse
   its confirmation (thank-you text or page, Internshala's pop-up, "Already applied"), a confirmation email arrives in Gmail, or
   Gmail's Sent folder has your email to that HR address. ("Applied some other way?" in a job's details is only for applications
   made where InternSearch can't see them.)
+- **Gmail is the record of what you applied to**, even for jobs InternSearch never found. Every hour it reads both directions:
+  every application email **you sent** (to a company address, or to a personal one with "application" or "internship" in the
+  subject) and every "we received your application" email **that came in** count as an application to that company. The
+  company moves to the Applied list, the matching job on the Jobs page becomes Applied, and the company isn't emailed again
+  for 30 days. The first run looks back 45 days. Nothing to press.
 - Your details come from `profile/master.yaml` (your resume) and the website's **Profile & documents** page, where you can
   change anything and add documents (resume, certificates, marksheets). They're kept in your browser and the extension only.
 - Ideas taken from open-source autofill extensions (Mira, Autofill-Jobs, job_app_filler): label/aria/name matching,

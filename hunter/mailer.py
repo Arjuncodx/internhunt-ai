@@ -212,6 +212,60 @@ def emailed_since(acc, targets, since):
     return out
 
 
+def _plain_text(msg):
+    """The readable text of an email (text/plain, else the HTML without tags); attachments are skipped."""
+    body, html = "", ""
+    for part in msg.walk():
+        if part.get_filename():
+            continue
+        t = part.get_content_type()
+        if t in ("text/plain", "text/html"):
+            txt = (part.get_payload(decode=True) or b"").decode(part.get_content_charset() or "utf-8", "ignore")
+            if t == "text/plain" and not body:
+                body = txt
+            elif t == "text/html" and not html:
+                html = txt
+    if not body and html:
+        body = re.sub(r"<(script|style)[^>]*>.*?</\1>|<[^>]+>", " ", html, flags=re.S | re.I)
+    return re.sub(r"\s+", " ", body).strip()
+
+
+def sent_messages(acc, days=3, skip=frozenset(), limit=400, wants_body=None):
+    """Your sent emails of the last `days` days, newest last: [{"key", "to": [(name, addr)], "subject", "date",
+    "text", "files"}]. Headers are read for all; the body (first 2,000 characters) and attachment names only when
+    wants_body(subject, addrs) says so, so resumes are not downloaded every hour. Messages whose key is in `skip`
+    are left out."""
+    from datetime import timedelta
+    from email.utils import getaddresses
+    if env("HUNTER_FAKE") == "1" or not password(acc):
+        return []
+    out = []
+    m = _imap(acc)
+    try:
+        m.select(_folder(m, "\\Sent", "[Gmail]/Sent Mail"), readonly=True)
+        since = (now_ist().date() - timedelta(days=days)).strftime("%d-%b-%Y")
+        _, ids = m.search(None, f'(SINCE "{since}")')
+        for num in ids[0].split()[-limit:]:
+            _, data = m.fetch(num, "(BODY.PEEK[HEADER.FIELDS (TO CC SUBJECT DATE MESSAGE-ID)])")
+            head = email.message_from_bytes(data[0][1])
+            key = (head.get("Message-ID") or f"{head.get('Date')}|{head.get('Subject')}").strip()
+            if key in skip:
+                continue
+            subj = str(make_header(decode_header(head.get("Subject", ""))))
+            to = [(str(make_header(decode_header(n or ""))), a.lower()) for n, a in
+                  getaddresses(head.get_all("To", []) + head.get_all("Cc", [])) if "@" in a]
+            item = {"key": key, "to": to, "subject": subj, "date": head.get("Date", ""), "text": "", "files": []}
+            if wants_body is None or wants_body(subj, [a for _, a in to]):
+                _, data = m.fetch(num, "(BODY.PEEK[])")
+                msg = email.message_from_bytes(data[0][1])
+                item["text"] = _plain_text(msg)[:2000]
+                item["files"] = [str(make_header(decode_header(p.get_filename()))) for p in msg.walk() if p.get_filename()]
+            out.append(item)
+    finally:
+        m.logout()
+    return out
+
+
 def read_commands(acc, days=10):
     """Emails you send yourself with 'InternSearch' in the subject (or replies to its report emails), and the ones
     the people in SYNC_FROM send you (the website's Sync button, pressed on their own Gmail).
@@ -294,7 +348,8 @@ def fetch_confirmations(acc, days=3):
             body = re.sub(r"[ \t]+", " ", body)
             if not CONFIRM_RE.search(subj) and not CONFIRM_RE.search(body[:2500]):
                 continue
-            out.append({"from": frm, "subject": subj, "snippet": body[:2500],
+            name = str(make_header(decode_header(parseaddr(head.get("From", ""))[0] or "")))
+            out.append({"from": frm, "name": name, "subject": subj, "snippet": body[:2500], "date": msg.get("Date", ""),
                         "key": msg.get("Message-ID") or f"{frm}|{subj}|{msg.get('Date')}"})
     finally:
         try:

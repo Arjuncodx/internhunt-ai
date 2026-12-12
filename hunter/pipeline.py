@@ -805,6 +805,33 @@ JOBS:
     return n
 
 
+def detect_gmail_applications(con):
+    """Gmail is the record of what you applied to, so nobody presses "I applied":
+    - every application-like email in Sent (to a company address, or a personal one with "application" in the
+      subject) counts for that company, and the matching job on the Jobs page is marked applied;
+    - every "we received your application" email counts for the company it names.
+    The first run looks back 45 days, later runs 3 days. Returns how many new applications were recorded."""
+    from . import applied as _applied
+    acc = CONFIG["accounts"][0]
+    first = not meta_get(con, "gmail_apps_v1")
+    days = 45 if first else 3
+    seen = json.loads(meta_get(con, "gmail_sent_seen") or "[]")
+    me = acc["email"].lower()
+    msgs = mailer.sent_messages(acc, days=days, skip=set(seen), wants_body=lambda subj, addrs: _applied.external(addrs, me))
+    sent = _applied.from_sent(con, msgs, me)
+    meta_set(con, "gmail_sent_seen", json.dumps(list(dict.fromkeys(seen + [m["key"] for m in msgs]))[-3000:]))
+    confirmed = _applied.from_confirmations(con, mailer.fetch_confirmations(acc, days=days))
+    for co, role in sent:
+        event(con, "applied", f"You emailed {co}" + (f" about {role}" if role else "") + " (seen in Gmail Sent)")
+    for co, role in confirmed:
+        event(con, "applied", f"{co} confirmed your application" + (f" for {role}" if role else ""))
+    meta_set(con, "gmail_apps_v1", now_ist().isoformat())
+    con.commit()
+    if sent or confirmed:
+        log.info("applications from Gmail: %d sent, %d confirmed", len(sent), len(confirmed))
+    return len(sent) + len(confirmed)
+
+
 def detect_sent(con, limit=60):
     """Emails to an HR address you wrote yourself (the website's Email HR button opens Gmail): once Gmail's Sent
     folder has an email to that address, the job is applied. Nobody presses "I applied"."""
@@ -1149,6 +1176,10 @@ def run_cycle(con, force_report=False, sources=None):
         _applied.detect_startup_emails(con)
     except Exception as e:
         log.warning("startup sent check failed: %s", e)
+    try:  # everything in Gmail: what you sent and what companies confirmed, recorded as applications
+        detect_gmail_applications(con)
+    except Exception as e:
+        log.warning("Gmail application check failed: %s", e)
     text = daily_report(con, force=force_report)
     mins = (now_ist() - started).total_seconds() / 60
     event(con, "run", f"Run finished in {mins:.0f} min: {new} new jobs passed the filter"
