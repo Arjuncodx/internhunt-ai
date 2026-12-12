@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Bars, Funnel, Modal } from "./ui.jsx";
-import { marks } from "./store.js";
+import { appliedCos, marks } from "./store.js";
 import {
   ArrowLeft, ArrowUpRight, Bell, Check, CheckCircle2, ChevronDown, FileUp, Globe, MapPin, Plus, Search, ShieldCheck, Undo2, X,
 } from "lucide-react";
@@ -293,7 +293,7 @@ export default function Companies({ api, act: act0, opened = {}, go, initialTab,
       const co = coOf[o.company_key];
       setMine(new Set([...mine, o.id]));
       setUndone((u) => { const n = new Set(u); n.delete(o.company_key); return n; });
-      marks.set(o.id, "applied", "", {});
+      marks.set(o.id, "applied", "", {}, { title: o.title, company: co?.name || o.company || "", domain: co?.domain || "", url: o.url });
       if (!isStatic) api.post("/api/applied", { id: o.id, url: o.url, title: o.title, company: co?.name, company_key: o.company_key, how: "manual" }).then(reloadDir).catch(() => {});
       toast && toast(`Marked applied. ${co?.name || "This company"} moves to your Applied list.`);
     },
@@ -305,7 +305,8 @@ export default function Companies({ api, act: act0, opened = {}, go, initialTab,
     const m = marks.all(); ids.forEach((x) => { if (m[x]?.what === "applied") delete m[x]; }); localStorage.setItem("is_marks", JSON.stringify(m));
     if (!isStatic) api.post("/api/applied", { undo: true, company_key: c.key }).then(reloadDir).catch(() => {});
   };
-  const appliedCo = (c) => (!!c.applied && !undone.has(c.key)) || (byCo[c.key] || []).some((o) => mine.has(o.id));
+  const cos = useMemo(() => appliedCos(), [mine]);  // applied anywhere else (Jobs, Startups pages, other computers)
+  const appliedCo = (c) => !undone.has(c.key) && (!!c.applied || (byCo[c.key] || []).some((o) => mine.has(o.id)) || !!cos.find(c.name, c.domain));
   const industries = useMemo(() => [...new Set((d?.companies || []).map((c) => c.industry).filter(Boolean))].sort(), [d]);
 
   if (sel && coOf[sel]) {
@@ -443,7 +444,7 @@ export default function Companies({ api, act: act0, opened = {}, go, initialTab,
             Applications are noticed by themselves: the Autofill extension sees their site confirm, a confirmation email arrives, or Gmail shows you emailed them. You can also press "I applied" on any role.</p>
           <div className="mt-4 overflow-hidden rounded-xl border border-slate-200 bg-white">
             {appliedList.map((c) => {
-              const ap = c.applied || { roles: [] };
+              const ap = c.applied || { roles: [], ...(cos.find(c.name, c.domain) || {}) };
               const local = (byCo[c.key] || []).filter((o) => mine.has(o.id)).map((o) => ({ title: o.title, how: "you marked it applied" }));
               const rs = [...(ap.roles || []), ...local.filter((x) => !(ap.roles || []).some((y) => y.title === x.title))];
               return (

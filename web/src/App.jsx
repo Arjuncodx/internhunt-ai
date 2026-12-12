@@ -4,7 +4,7 @@ import {
   ExternalLink, EyeOff, FileText, GraduationCap, Info, Lock, Mail, MapPin, MessageSquare, Plus, Puzzle,
   RefreshCw, Search, Send, Sparkles, Trash2, Upload, User, Wallet, X, Zap,
 } from "lucide-react";
-import { DOC_TAGS, IMPORTANT, LS, SECTIONS, askExt, b64Url, extVersion, files, marks, postExt, profileSync, shared, startupMarks, toB64, who } from "./store.js";
+import { DOC_TAGS, IMPORTANT, LS, SECTIONS, askExt, b64Url, extVersion, files, marks, postExt, profileSync, shared, startupMarks, toB64, who, appliedCos, coName } from "./store.js";
 import Find from "./Find.jsx";
 import { Facts, HowLine, JobRow, KIND, Logo, MainButton, Match, daysOld, isRemote, placeOf, stage } from "./jobui.jsx";
 import CareersBoard from "./CareersBoard.jsx";
@@ -886,15 +886,20 @@ export default function App() {
       ...(m[r.id]?.answered && r.status === "needs_info" ? { status: "queued", needs_info: [] } : {}),
       ...(m[r.id]?.what === "applied" ? { user_status: "applied", marked_at: new Date(m[r.id].at).toISOString() } : {}) }))
     .sort((a, b) => (a.est - b.est) || (b.score || 0) - (a.score || 0)), [rawJobs, queues, m]);
-  // a company you or a helper already applied to: its other jobs say so, so nobody applies there twice
-  const coApplied = useMemo(() => {
-    const c = {};
-    for (const r of jobs || []) if (r.user_status === "applied") c[(r.company || "").trim().toLowerCase()] = { at: r.marked_at || "", how: marks.by(r.id) ? `${marks.by(r.id)} marked it applied` : "marked applied" };
-    return c;
-  }, [jobs]); // eslint-disable-line react-hooks/exhaustive-deps
-  const jobsShown = useMemo(() => jobs && jobs.map((r) => (r.user_status !== "applied" && !r.co_applied && coApplied[(r.company || "").trim().toLowerCase()]
-    ? { ...r, co_applied: coApplied[(r.company || "").trim().toLowerCase()] } : r))
-    .sort((a, b) => (!!a.co_applied) - (!!b.co_applied)), [jobs, coApplied]);  // a company already applied to goes last
+  // a company you or a helper already applied to, on any page and any computer: its jobs say so and go last
+  const [coTick, setCoTick] = useState(0);
+  useEffect(() => { const u = () => setCoTick((t) => t + 1); addEventListener("is-shared", u); return () => removeEventListener("is-shared", u); }, []);
+  const jobsShown = useMemo(() => {
+    if (!jobs) return jobs;
+    const cos = appliedCos();
+    const mine = new Map();
+    for (const r of jobs) if (r.user_status === "applied") mine.set(coName(r.company), { at: r.marked_at || "", how: marks.by(r.id) ? `${marks.by(r.id)} marked it applied` : "marked applied" });
+    return jobs.map((r) => {
+      if (r.user_status === "applied" || r.co_applied) return r;
+      const hit = mine.get(coName(r.company)) || cos.find(r.company, r.domain);
+      return hit ? { ...r, co_applied: hit } : r;
+    }).sort((a, b) => (!!a.co_applied) - (!!b.co_applied));
+  }, [jobs, coTick]); // eslint-disable-line react-hooks/exhaustive-deps  // a company already applied to goes last
   // changes not yet saved online (no internet, or sharing not switched on)
   const pending = STATIC ? Object.values(m).filter((x) => !x.sharedOk).length : 0;
   // everyone's marks (you, your helpers): fetched every 20 seconds and when you come back to the tab

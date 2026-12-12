@@ -45,9 +45,12 @@ export const marks = {
     if (job && m[id]?.what !== what) shared.notify(what, job, extra);
     if (m[id] && RANK[m[id].what] > RANK[what]) {  // an answer never undoes "applied" / "not interested"
       m[id] = { ...m[id], answered: true };
-    } else m[id] = { ...(m[id] || {}), what, code, at: Date.now(), sharedOk: false, ...(what === "answered" ? { answered: true } : {}) };
+    } else m[id] = { ...(m[id] || {}), what, code, at: Date.now(), sharedOk: false, ...(what === "answered" ? { answered: true } : {}),
+      ...(job?.company ? { co: job.company, dom: job.domain || "" } : {}), by: who.get() };
     LS.set("is_marks", m);
-    if (shared.on()) shared.push({ id, code, what, at: m[id].at, by: who.get(), ...extra }).then((ok) => {
+    dispatchEvent(new Event("is-shared"));  // every page re-checks which companies are taken
+    const co = job?.company ? { co: job.company, dom: job.domain || "" } : {};
+    if (shared.on()) shared.push({ id, code, what, at: m[id].at, by: who.get(), ...co, ...extra }).then((ok) => {
       if (!ok) return;
       const n = marks.all();
       if (n[id] && n[id].at <= m[id].at) { n[id].sharedOk = true; LS.set("is_marks", n); }
@@ -67,7 +70,7 @@ export const marks = {
       }
       if (cur && RANK[cur.what] >= RANK[r.what] && (cur.at || 0) >= (r.at || 0)) { if (!cur.sharedOk && cur.what === r.what && cur.at === r.at) { cur.sharedOk = true; changed = true; } continue; }
       if (cur && cur.what === r.what) { if (!cur.sharedOk) { cur.sharedOk = true; changed = true; } continue; }
-      m[id] = { ...(cur || {}), what: r.what, code: r.code, at: r.at || Date.now(), sharedOk: true };
+      m[id] = { ...(cur || {}), what: r.what, code: r.code, at: r.at || Date.now(), sharedOk: true, ...(r.co ? { co: r.co, dom: r.dom || "" } : {}), ...(r.by ? { by: r.by } : {}) };
       changed = true;
     }
     if (changed) LS.set("is_marks", m);
@@ -117,7 +120,7 @@ export const shared = {
   notify: (what, job, extra = {}) => {
     if (!S?.tg_token || !S?.tg_chat) return;
     const name = who.ask();
-    const role = `${job.title} at ${job.company}`;
+    const role = job.title ? `${job.title} at ${job.company}` : job.company;
     const text = what === "applied" ? `✅ ${name} applied: ${role}${extra.auto ? " (detected automatically)" : ""}`
       : what === "skipped" ? `🚫 ${name} skipped: ${role}`
       : `💬 ${name} answered the questions for ${role}. The application is rewritten within the hour.`;
@@ -256,11 +259,13 @@ export const DOC_TAGS = ["Certificate", "Marksheet / transcript", "ID proof", "P
 // Saved here at once and shared like the other marks, so every browser's Startups page shows the same Applied list.
 export const startupMarks = {
   all: () => LS.get("is_startup_marks", {}),
-  set: (key, state) => {
+  set: (key, state, name = "", url = "") => {
     const m = startupMarks.all();
-    m[key] = { state, at: Date.now(), by: who.get(), sharedOk: false };
+    if (TAKEN.includes(state) && !TAKEN.includes(m[key]?.state)) shared.notify("applied", { title: "", company: name || key, url });
+    m[key] = { state, at: Date.now(), by: who.get(), name, sharedOk: false };
     LS.set("is_startup_marks", m);
-    if (shared.on()) shared.push({ what: "startup", key, state, at: m[key].at, by: who.get() }).then((ok) => {
+    dispatchEvent(new Event("is-shared"));
+    if (shared.on()) shared.push({ what: "startup", key, state, name, at: m[key].at, by: who.get() }).then((ok) => {
       if (!ok) return;
       const n = startupMarks.all();
       if (n[key] && n[key].at === m[key].at) { n[key].sharedOk = true; LS.set("is_startup_marks", n); }
@@ -270,8 +275,28 @@ export const startupMarks = {
   // newest mark per startup: this browser's and everyone's shared ones
   latest: () => {
     const out = {};
-    for (const r of shared.recs()) if (r.what === "startup" && r.key && (!out[r.key] || (r.at || 0) > out[r.key].at)) out[r.key] = { state: r.state || "", at: r.at || 0, by: r.by || "" };
-    for (const [k, x] of Object.entries(startupMarks.all())) if (!out[k] || x.at > out[k].at) out[k] = { state: x.state, at: x.at, by: x.by || "" };
+    for (const r of shared.recs()) if (r.what === "startup" && r.key && (!out[r.key] || (r.at || 0) > out[r.key].at)) out[r.key] = { state: r.state || "", at: r.at || 0, by: r.by || "", name: r.name || "" };
+    for (const [k, x] of Object.entries(startupMarks.all())) if (!out[k] || x.at > out[k].at) out[k] = { state: x.state, at: x.at, by: x.by || "", name: x.name || "" };
     return out;
   },
+};
+
+// ---------------------------------------------------------------- companies already applied to (any page, anyone)
+// One answer for every page: a company you or a helper applied to or emailed, from the Jobs, Companies, Careers or
+// Startups page, on any computer. Pages move these companies down (or to their Applied tab) and warn before a repeat.
+const TAKEN = ["emailed", "applied", "replied"];
+const SUFFIX = /\b(private|pvt|ltd|limited|llp|llc|inc|corp(oration)?|co|company|technologies|technology|tech|solutions|labs?|software|systems|india|global|ai)\b\.?/g;
+export const coName = (n) => (n || "").toLowerCase().replace(/&/g, " and ").replace(SUFFIX, " ").replace(/[^a-z0-9]+/g, " ").trim();
+export const coDom = (d) => (d || "").toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").split("/")[0];
+export const appliedCos = () => {
+  const names = new Map(), doms = new Map();
+  const add = (name, dom, info0) => {
+    const info = { ...info0, at: info0.at ? new Date(info0.at).toISOString() : "" };
+    const n = coName(name), d = coDom(dom);
+    if (n && !names.has(n)) names.set(n, info);
+    if (d && !doms.has(d)) doms.set(d, info);
+  };
+  for (const x of Object.values(marks.all())) if (x.what === "applied" && (x.co || x.dom)) add(x.co, x.dom, { at: x.at, by: x.by || "", how: x.by ? `${x.by} marked it applied` : "marked applied" });
+  for (const [k, x] of Object.entries(startupMarks.latest())) if (TAKEN.includes(x.state)) add(x.name, k, { at: x.at, by: x.by || "", how: `${x.by ? `${x.by} ` : ""}${x.state === "emailed" ? "emailed them" : "applied"}` });
+  return { names, doms, find: (name, dom) => names.get(coName(name)) || doms.get(coDom(dom)) || null };
 };

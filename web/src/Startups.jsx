@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Bars, Funnel, Modal, scoreTone, when } from "./ui.jsx";
 import { ArrowUpRight, Bookmark, Check, ChevronDown, Copy, ExternalLink, Link2, Mail, MapPin, MessageCircle, Search, X } from "lucide-react";
-import { startupMarks } from "./store.js";
+import { appliedCos, startupMarks } from "./store.js";
 
 // ================================================================ Startups
 // Every Indian startup whose own website was read (hunter/startups.py): what it does, where it is, the public emails
@@ -294,7 +294,8 @@ export default function Startups({ api, isStatic, toast, P }) {
   const real = f.all ? all : all.filter((s) => s.genuine);
   const inState = (s) => f.state === "all" || (f.state === "south" ? STATES.includes(s.state) : s.state === f.state);
   // startups you emailed / applied to / heard back from live on their own tab, so the list shows only new ones
-  const approached = (s) => !!s.applied || ["emailed", "applied", "replied"].includes(s.user_state);
+  const cos = useMemo(() => appliedCos(), [shTick]);  // applied on the Jobs / Companies pages or another computer
+  const approached = (s) => !!s.applied || ["emailed", "applied", "replied"].includes(s.user_state) || !!cos.find(s.name, s.key);
   const appliedList = all.filter(approached).sort((a, b) => ((b.applied?.at || b.user_at || "") > (a.applied?.at || a.user_at || "") ? 1 : -1));
   const base = real.filter((s) => !approached(s) && FOCUS[focus].test(s));
   const stateCounts = useMemo(() => { const c = {}; base.forEach((s) => { c[s.state || ""] = (c[s.state || ""] || 0) + 1; }); return c; }, [d, focus, f.all]);  // eslint-disable-line react-hooks/exhaustive-deps
@@ -312,7 +313,7 @@ export default function Startups({ api, isStatic, toast, P }) {
   const cur = sel ? all.find((s) => s.key === sel) : null;
   const setState = (s, st) => {
     setD({ ...d, startups: d.startups.map((x) => (x.key === s.key ? { ...x, user_state: st, user_at: st ? new Date().toISOString() : "" } : x)) });
-    startupMarks.set(s.key, st);  // shared with the other computers (the website), kept for the hourly run
+    startupMarks.set(s.key, st, s.name, s.website || (s.key.includes(".") ? `https://${s.key}` : ""));  // shared with the other computers (the website), kept for the hourly run
     setShTick((t) => t + 1);
     if (!isStatic) api.post(`/api/startups/${encodeURIComponent(s.key)}/state`, { state: st }).catch(() => toast && toast("Couldn't save. Is the app running?"));
   };
