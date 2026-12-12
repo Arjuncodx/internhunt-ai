@@ -260,7 +260,7 @@ function Home({ jobs, ov, stats, P, act, go, opened, pending }) {
   const hr = open.filter((r) => r.how === "email" && stage(r) === "apply");
   const applied = jobs.filter((r) => stage(r) === "applied").length;
   const todo = emails.length + qs.length + started.length;
-  const fresh = [...open].filter((r) => daysOld(r) <= 2).sort((a, b) => (a.est - b.est) || (b.score ?? 0) - (a.score ?? 0));
+  const fresh = [...open].filter((r) => daysOld(r) <= 2).sort((a, b) => (!!a.co_applied) - (!!b.co_applied) || (a.est - b.est) || (b.score ?? 0) - (a.score ?? 0));
   const best = (fresh.length >= 4 ? fresh : open).filter((r) => r.kind === "internship").slice(0, 6);
   const missing = IMPORTANT.filter((k) => !String(P.profile[k] || "").trim());
   const steps = [
@@ -893,7 +893,8 @@ export default function App() {
     return c;
   }, [jobs]); // eslint-disable-line react-hooks/exhaustive-deps
   const jobsShown = useMemo(() => jobs && jobs.map((r) => (r.user_status !== "applied" && !r.co_applied && coApplied[(r.company || "").trim().toLowerCase()]
-    ? { ...r, co_applied: coApplied[(r.company || "").trim().toLowerCase()] } : r)), [jobs, coApplied]);
+    ? { ...r, co_applied: coApplied[(r.company || "").trim().toLowerCase()] } : r))
+    .sort((a, b) => (!!a.co_applied) - (!!b.co_applied)), [jobs, coApplied]);  // a company already applied to goes last
   // changes not yet saved online (no internet, or sharing not switched on)
   const pending = STATIC ? Object.values(m).filter((x) => !x.sharedOk).length : 0;
   // everyone's marks (you, your helpers): fetched every 20 seconds and when you come back to the tab

@@ -231,7 +231,7 @@ export default function CareersBoard({ jobs, openJob, api, act, opened = {} }) {
   const list = useMemo(() => {
     const l = all.filter((r) => pass(r));
     const by = sort === "new" ? (a, b) => when(b) - when(a) : (a, b) => (b.score ?? 0) - (a.score ?? 0) || when(b) - when(a);
-    return l.sort(by);
+    return l.sort((a, b) => (!!a.co_applied) - (!!b.co_applied) || by(a, b));  // company already applied to: last
   }, [all, f, sort]);  // eslint-disable-line react-hooks/exhaustive-deps
   const fresh = list.filter((r) => !opened[r.id]);
   const waiting = list.filter((r) => opened[r.id]);
