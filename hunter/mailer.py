@@ -309,7 +309,16 @@ def read_commands(acc, days=10):
 CONFIRM_RE = re.compile(
     r"application (has been |was |is )?(successfully )?(submitted|received|sent|complete)|successfully applied|"
     r"applied successfully|you('ve| have) (successfully )?applied|thank(s| you) for (applying|your application|your interest in)|"
-    r"(we|we've|we have) received your application|application (confirmation|acknowledg)|your application (for|to) ", re.I)
+    r"(we|we've|we have) received your application|application (confirmation|acknowledg)|your application (for|to) |"
+    # replies after the application: shortlisted, assignment, interview, a decision
+    r"(application|profile|you) (has been |have been |were |was )?shortlisted|is interested in your application|"
+    r"your candidature|application was sent to|interview application", re.I)
+# the same, as a Gmail search: Gmail finds them among all the mail, so a long look-back stays fast
+CONFIRM_GMAIL = ('-from:me ("thank you for applying" OR "thanks for applying" OR "received your application" OR '
+                 '"application received" OR "application has been received" OR "successfully submitted" OR '
+                 '"application was sent to" OR "your application for" OR "your application to" OR shortlisted OR '
+                 '"interested in your application" OR "your candidature" OR "thank you for your application" OR '
+                 '"thanks for your interest" OR "thank you for your interest" OR "submitted successfully")')
 
 
 def fetch_confirmations(acc, days=3):
@@ -322,8 +331,16 @@ def fetch_confirmations(acc, days=3):
     try:
         m.select("INBOX", readonly=True)
         since = (now_ist().date().fromordinal(now_ist().date().toordinal() - days)).strftime("%d-%b-%Y")
-        _, ids = m.search(None, f'(SINCE "{since}")')
-        for num in ids[0].split()[-300:]:
+        try:  # Gmail's own search (X-GM-RAW) picks the candidates; plain IMAP SINCE is the fallback
+            raw = f"newer_than:{days + 1}d {CONFIRM_GMAIL}"
+            typ, ids = m.search(None, "X-GM-RAW", '"' + raw.replace("\\", "\\\\").replace('"', '\\"') + '"')
+            if typ != "OK":
+                raise imaplib.IMAP4.error(typ)
+            nums = ids[0].split()[-600:]
+        except Exception:
+            _, ids = m.search(None, f'(SINCE "{since}")')
+            nums = ids[0].split()[-300:]
+        for num in nums:
             _, data = m.fetch(num, "(BODY.PEEK[HEADER.FIELDS (FROM SUBJECT MESSAGE-ID DATE)])")
             head = email.message_from_bytes(data[0][1])
             subj = str(make_header(decode_header(head.get("Subject", ""))))

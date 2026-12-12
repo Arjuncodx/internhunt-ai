@@ -157,13 +157,13 @@ def applied_companies(con, days=60):
             dom = dom or key[5:]
         if key.startswith("name:"):
             name = name or key[5:].replace("-", " ")
-        if name:
-            out[name.strip().lower()] = hit
+        if co_norm(name):
+            out[co_norm(name)] = hit
         if dom:
-            out["site:" + dom] = hit
+            out["site:" + _base_domain(dom)] = hit
     for r in con.execute("SELECT company, at, how FROM applications WHERE at >= ?", (cut,)):
-        if r["company"]:
-            out.setdefault(r["company"].strip().lower(), {"at": r["at"], "how": HOW.get(r["how"], r["how"])})
+        if co_norm(r["company"]):
+            out.setdefault(co_norm(r["company"]), {"at": r["at"], "how": HOW.get(r["how"], r["how"])})
     return out
 
 
@@ -209,7 +209,25 @@ FREE_MAIL = ("gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "live.
 MAIL_SERVICES = re.compile(r"(?:^|\.)(?:kekamail|ashbyhq|greenhouse-mail|greenhouse|lever|recooty|adp|myworkday|workday|"
                            r"smartrecruiters|zohorecruit|freshteam|darwinbox|icims|successfactors|taleo|workable|"
                            r"breezy|recruitee|teamtailor|bamboohr|jobvite|hirist|cutshort|instahyre|indeed|unstop|linkedin|"
-                           r"naukri|internshala|wellfound|foundit|glassdoor|apna|sendgrid|mailgun|amazonses)\.[a-z.]+$", re.I)
+                           r"naukri|internshala|wellfound|foundit|glassdoor|apna|sendgrid|mailgun|amazonses|tcsion|"
+                           r"ambitionbox|gradpartners|codolio|shine|timesjobs|monsterindia|hirect|superset)\.[a-z.]+$", re.I)
+# job sites and newsletters that only advertise: their mail never means you applied anywhere
+NEWSLETTER = re.compile(r"(?:^|\.)(?:tcsion|ambitionbox|gradpartners|codolio|unstop\.news|mailers\.internshala|"
+                        r"match\.indeed|hi\.wellfound)\.?[a-z.]*$", re.I)
+
+
+def co_norm(name):
+    """'Seaport AI', 'SeaportAI Pvt Ltd' -> 'seaport': the same company whatever way it is written (as store.js coName)."""
+    n = re.sub(r"&", " and ", (name or "").lower())
+    n = re.sub(r"\b(private|pvt|ltd|limited|llp|llc|inc|corp(oration)?|co|company|technologies|technology|tech|solutions|"
+               r"labs?|software|systems|india|global|ai)\b\.?", " ", n)
+    n = re.sub(r"[^a-z0-9]+", "", n)
+    while len(n) > 5:  # 'seaportai', 'zentrixtech': the same ending written as one word
+        m = re.sub(r"(?:ai|tech|labs?|technologies|solutions|software|systems|india|pvtltd|ltd|inc)$", "", n)
+        if m == n or len(m) < 3:
+            break
+        n = m
+    return n
 _NOT_COMPANY = re.compile(r"(?:^|\.)(?:tce\.edu|example\.com|googlemail\.com)$", re.I)
 _APPLY_SUBJ = re.compile(r"\b(appl(?:y|ying|ied|ication)s?|intern(?:ship)?s?|fresher|resume|cv|opening|position|role|"
                          r"job|hiring|candidature|vacanc(?:y|ies))\b", re.I)
@@ -318,6 +336,7 @@ def from_sent(con, msgs, me):
             if dom not in FREE_MAIL and con.execute("SELECT 1 FROM sqlite_master WHERE name='startups'").fetchone():
                 con.execute("""UPDATE startups SET user_state='emailed', user_at=? WHERE key IN (?,?)
                                AND COALESCE(user_state,'') IN ('','saved')""", (now_ist().isoformat(), dom, _base_domain(dom)))
+            _mark_startup(con, key, company, "" if dom in FREE_MAIL else dom)
     con.commit()
     return new
 
@@ -329,11 +348,15 @@ _CONF = [re.compile(p, re.I) for p in (
     r"applying for the (?P<role>[^.\n]{2,90}?) at (?P<co>[^.!,\n]{2,60})",
     r"(?:applying to|interest in (?:a career at |joining |working (?:at|with) )?) ?(?P<co>[A-Z][\w&®.' -]{1,50}?)(?:[.!,]| for | through|$)",
     r"(?:hr|hiring|talent|recruiting) team (?:at|of) (?P<co>[A-Z][^.\n]{1,50}?)(?: using|\.|,)",
+    r"application was sent to (?P<co>[A-Z][^.\n,!]{1,50}?)(?:\s{2}|[.,!\n]|$)",                    # LinkedIn
+    r"(?P<co>[A-Z][\w&.' -]{1,40}?) is interested in your application",                         # Internshala
+    r"(?:interview|career|candidature) with (?P<co>[A-Z][^.\n,]{1,60}?)(?: private limited| pvt| ltd|[.,]|$)",
     r"application for (?:the )?(?P<role>[^.\n]{2,90}?) (?:role|position)\b",
     r"\bposition:\s*(?P<role>[^\n|]{2,80})",
 )]
 _SUBJ_CO = re.compile(r"^(?P<co>[^-–|:]{2,40}?)\s*[-–|:]\s*(?:we have received|thank|application)", re.I)
-_NOT_A_NAME = re.compile(r"^(?:the|our|a|an|this|your|us|you|it|joining)\b|\bposition\b|\brole\b", re.I)
+_NOT_A_NAME = re.compile(r"^(?:the|our|a|an|this|your|us|you|it|joining|pursuing|attending)\b|\bposition\b|\brole\b|"
+                         r"\b(?:career|with|working|applying)\b", re.I)
 _SENDER_JUNK = re.compile(r"\s*(?:[-–|]\s*)?\b(?:hiring|recruit\w*|talent|careers?|team|hr|jobs|people|notifications?|"
                           r"private limited|pvt\.? ?ltd\.?|limited|inc\.?|llc)\b.*$", re.I)
 
@@ -359,7 +382,22 @@ def confirmation_facts(m):
             co = x.group("co").strip()
     if not co and not MAIL_SERVICES.search(m.get("from", "").rsplit("@", 1)[-1]):
         co = _SENDER_JUNK.sub("", m.get("name") or "").strip(" -–|")
+        co = re.sub(r"\s+india$", "", co, flags=re.I)
     return co[:60], role[:90]
+
+
+def _mark_startup(con, key, name="", dom=""):
+    """The Startups page shows this startup under Applied (its own site, its name, or its company key)."""
+    if not con.execute("SELECT 1 FROM sqlite_master WHERE name='startups'").fetchone():
+        return
+    keys = {k for k in (dom, _base_domain(dom) if dom else "", key, key[5:] if key.startswith("site:") else "") if k}
+    n = co_norm(name)
+    rows = con.execute("SELECT key, name, company_key FROM startups WHERE COALESCE(user_state,'') IN ('','saved')").fetchall() \
+        if n else []
+    keys |= {r["key"] for r in rows if co_norm(r["name"]) == n}
+    for k in keys:
+        con.execute("""UPDATE startups SET user_state='applied', user_at=? WHERE (key=? OR company_key=?)
+                       AND COALESCE(user_state,'') IN ('','saved')""", (now_ist().isoformat(), k, k))
 
 
 def from_confirmations(con, msgs):
@@ -367,8 +405,13 @@ def from_confirmations(con, msgs):
     setup(con)
     new = []
     for m in msgs:
-        co, role = confirmation_facts(m)
         dom = m.get("from", "").rsplit("@", 1)[-1].lower()
+        if NEWSLETTER.search(dom):
+            continue
+        co, role = confirmation_facts(m)
+        if not co and MAIL_SERVICES.search(dom):
+            x = re.match(r"(?:assignment|interview|message) from (?P<co>[A-Z][\w&.' -]{1,40})$", m.get("subject") or "", re.I)
+            co = x.group("co").strip() if x else ""
         if dom and dom not in FREE_MAIL and not MAIL_SERVICES.search(dom):
             key, name = _company_by_domain(con, dom)  # the company's own mail domain names it best
             co = co or name
@@ -380,5 +423,6 @@ def from_confirmations(con, msgs):
         if record(con, key, co or name, oid, role, "", "email"):
             new.append((co or name, role))
         _mark_jobs(con, co or name, role)
+        _mark_startup(con, key, co or name, "" if dom in FREE_MAIL or MAIL_SERVICES.search(dom) else dom)
     con.commit()
     return new

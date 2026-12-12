@@ -286,7 +286,15 @@ export const startupMarks = {
 // Startups page, on any computer. Pages move these companies down (or to their Applied tab) and warn before a repeat.
 const TAKEN = ["emailed", "applied", "replied"];
 const SUFFIX = /\b(private|pvt|ltd|limited|llp|llc|inc|corp(oration)?|co|company|technologies|technology|tech|solutions|labs?|software|systems|india|global|ai)\b\.?/g;
-export const coName = (n) => (n || "").toLowerCase().replace(/&/g, " and ").replace(SUFFIX, " ").replace(/[^a-z0-9]+/g, " ").trim();
+export const coName = (n0) => {  // 'Seaport AI', 'SeaportAI Pvt Ltd' -> 'seaport' (same as applied.co_norm in Python)
+  let n = (n0 || "").toLowerCase().replace(/&/g, " and ").replace(SUFFIX, " ").replace(/[^a-z0-9]+/g, "");
+  while (n.length > 5) {
+    const m = n.replace(/(?:ai|tech|labs?|technologies|solutions|software|systems|india|pvtltd|ltd|inc)$/, "");
+    if (m === n || m.length < 3) break;
+    n = m;
+  }
+  return n;
+};
 export const coDom = (d) => (d || "").toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").split("/")[0];
 export const appliedCos = () => {
   const names = new Map(), doms = new Map();

@@ -388,7 +388,8 @@ def jobs(min_score: int = 0, include_hidden: bool = False):
         finally:
             con.close()
         for r in rows:
-            hit = seen.get((r.get("company") or "").strip().lower()) or seen.get("site:" + (r.get("domain") or "").removeprefix("www."))
+            dom = (r.get("domain") or "").removeprefix("www.")
+            hit = seen.get(_applied.co_norm(r.get("company"))) or (dom and seen.get("site:" + _applied._base_domain(dom)))
             if hit and r.get("user_status") != "applied":
                 r["co_applied"] = hit
     except Exception as e:

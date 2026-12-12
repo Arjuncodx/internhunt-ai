@@ -284,3 +284,29 @@ def test_helper_marks_reach_applied_list_and_block_repeats(monkeypatch):
     # the Jobs page warns on Zentrix's other job, and the hourly mailer won't write to Zentrix again
     assert "zentrix" in applied.applied_companies(con)
     assert pipeline._recently_emailed(con, "Zentrix", "hr@zentrix.ai", "zx2")
+
+
+def test_gmail_replies_shortlists_and_newsletters():
+    from hunter import applied, startups
+    con = connect()
+    applied.setup(con)
+    if hasattr(startups, "setup"):
+        startups.setup(con)
+    con.execute("INSERT OR REPLACE INTO startups (key, name, user_state) VALUES ('seaportai.com', 'SeaportAI', '')")
+    msgs = [
+        {"from": "jobs-noreply@linkedin.com", "name": "LinkedIn", "subject": "ARJUN, your application was sent to Flam",
+         "snippet": "Your application was sent to Flam", "key": "<l1>"},
+        {"from": "student@updates.internshala.com", "name": "Internshala", "subject": "Assignment from Honhr",
+         "snippet": "Good news! Honhr is interested in your application and has sent you an assignment", "key": "<i1>"},
+        {"from": "donotreply@email.indiacampus.accenture.com", "name": "donotreply.indiacampus",
+         "subject": "Accenture Recruitment Process Update",
+         "snippet": "Thank you for your interest in pursuing a career with Accenture. We cannot proceed with your candidature", "key": "<a1>"},
+        {"from": "careers@seaportai.com", "name": "Seaport AI Careers", "subject": "Thank you for applying to Seaport AI",
+         "snippet": "We have received your application.", "key": "<s1>"},
+        {"from": "noreply@updates.tcsion.com", "name": "TCS iON", "subject": "Your Profile Is Missing Out on These Jobs",
+         "snippet": "Thank you for your interest", "key": "<t1>"},
+    ]
+    got = [c for c, _ in applied.from_confirmations(con, msgs)]
+    assert got == ["Flam", "Honhr", "Accenture", "Seaport AI"]
+    assert con.execute("SELECT user_state FROM startups WHERE key='seaportai.com'").fetchone()[0] == "applied"
+    assert applied.co_norm("Seaport AI") == applied.co_norm("SeaportAI Pvt Ltd") == "seaport"

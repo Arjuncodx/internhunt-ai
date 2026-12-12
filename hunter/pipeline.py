@@ -449,7 +449,7 @@ def _recently_emailed(con, company, addr, job_id_):
     from . import applied as _applied  # applied any other way, by you or a helper (site, extension, Gmail, website marks)
     seen = _applied.applied_companies(con, days)
     dom = addr.rsplit("@", 1)[-1].lower() if "@" in (addr or "") else ""
-    if (company or "").strip().lower() in seen or (dom and dom not in _applied.FREE_MAIL and "site:" + _applied._base_domain(dom) in seen):
+    if _applied.co_norm(company) in seen or (dom and dom not in _applied.FREE_MAIL and "site:" + _applied._base_domain(dom) in seen):
         return True
     return _emailed_in_gmail(addr)
 
@@ -840,11 +840,11 @@ def detect_gmail_applications(con):
     The first run looks back 45 days, later runs 3 days. Returns how many new applications were recorded."""
     from . import applied as _applied
     acc = CONFIG["accounts"][0]
-    first = not meta_get(con, "gmail_apps_v1")
+    first = not meta_get(con, "gmail_apps_v2")  # v2: wider confirmations, a fresh 45-day look
     days = 45 if first else 3
     seen = json.loads(meta_get(con, "gmail_sent_seen") or "[]")
     me = acc["email"].lower()
-    msgs = mailer.sent_messages(acc, days=days, skip=set(seen), wants_body=lambda subj, addrs: _applied.external(addrs, me))
+    msgs = mailer.sent_messages(acc, days=days, skip=set() if first else set(seen), wants_body=lambda subj, addrs: _applied.external(addrs, me))
     sent = _applied.from_sent(con, msgs, me)
     meta_set(con, "gmail_sent_seen", json.dumps(list(dict.fromkeys(seen + [m["key"] for m in msgs]))[-3000:]))
     confirmed = _applied.from_confirmations(con, mailer.fetch_confirmations(acc, days=days))
@@ -852,7 +852,7 @@ def detect_gmail_applications(con):
         event(con, "applied", f"You emailed {co}" + (f" about {role}" if role else "") + " (seen in Gmail Sent)")
     for co, role in confirmed:
         event(con, "applied", f"{co} confirmed your application" + (f" for {role}" if role else ""))
-    meta_set(con, "gmail_apps_v1", now_ist().isoformat())
+    meta_set(con, "gmail_apps_v2", now_ist().isoformat())
     con.commit()
     if sent or confirmed:
         log.info("applications from Gmail: %d sent, %d confirmed", len(sent), len(confirmed))
