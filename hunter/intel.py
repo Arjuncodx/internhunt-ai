@@ -102,10 +102,18 @@ def _region(city, country, india):
     return "india" if (country or "").lower() == "india" or india else "other"
 
 
+def _no_fee(o):
+    """False for a role that asks you to pay (training / registration / certificate fee). Only this strict rule here:
+    these roles come from employers' own job boards, where the course-company guesses misfire ("module", "learning")."""
+    from . import filtering
+    return not filtering.asks_to_pay(f"{o.get('title') or ''}\n{(o.get('description') or '')[:8000]}")
+
+
 def _bad_name(name):
     from . import filtering
     clean = filtering._REAL_LEARNING.sub("", name or "")
-    return bool(filtering.STAFFING_BRANDS.search(name or "") or filtering.COURSE_COMPANY.search(clean))
+    return bool(filtering.STAFFING_BRANDS.search(name or "") or filtering.COURSE_COMPANY.search(clean)
+                or filtering.blocked_company(name or ""))
 
 
 def company_size(fact, openings_total, verdict_size=""):
@@ -201,7 +209,7 @@ def directory(con):
     # never shown (matching.fresher_level / matching.recent)
     ops = [o for o in _all_openings(con) if o["company_key"] in indian_co
            and in_india(o.get("location"), strict=not indian_co[o["company_key"]])
-           and matching.recent(o) and matching.fresher_level(o)[0]]
+           and matching.recent(o) and matching.fresher_level(o)[0] and _no_fee(o)]
     for o in ops:
         o["kind"] = o.get("kind") or ""
     sc = scores(con, ops, prof, ver)

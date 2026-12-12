@@ -50,7 +50,8 @@ def months(label):
 _UNPAID = re.compile(r"\bunpaid\b|\bno\s+stipend\b|\bwithout\s+(?:any\s+)?stipend\b|\bstipend\s*[:\-]?\s*(?:nil|none|0|not\s+provided)\b"
                      r"|\bnon[- ]paid\b|\bvolunteer(?:ing)?\s+(?:role|position|opportunity|basis)\b", re.I)
 _LINE = re.compile(r"\b(?:stipend(?:/salary)?|salary|compensation|ctc|pay)\b\s*(?:\(.*?\))?\s*[:\-–]?\s*([^\n]{2,70})", re.I)
-_MONEY = re.compile(r"(?:₹|rs\.?|inr)\s*([\d,]+(?:\.\d+)?)\s*(k|lpa|lakh|l\b)?(?:\s*(?:-|–|to)\s*(?:₹|rs\.?|inr)?\s*([\d,]+(?:\.\d+)?)\s*(k|lpa|lakh|l\b)?)?"
+# "rs"/"inr" only as a word (not the end of "publishers,"), and an amount starts with a digit (not a lone comma)
+_MONEY = re.compile(r"(?:₹|\brs\.?|\binr)\s*(\d[\d,]*(?:\.\d+)?)\s*(k|lpa|lakh|l\b)?(?:\s*(?:-|–|to)\s*(?:₹|\brs\.?|\binr)?\s*(\d[\d,]*(?:\.\d+)?)\s*(k|lpa|lakh|l\b)?)?"
                     r"\s*(?:/|per|a|p\.?)?\s*(month|mon|mo|annum|year|yr|week|day|hour)?", re.I)
 _LPA = re.compile(r"([\d.]+)\s*(?:-|–|to)?\s*([\d.]+)?\s*(?:lpa|lakhs?\s*(?:per annum|p\.?a\.?|/\s*year)?)", re.I)
 

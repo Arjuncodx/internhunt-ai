@@ -8,6 +8,8 @@
 mode: live                       # sending works (needs GMAIL_APP_PASSWORD and HUNTER_ALLOW_SEND=yes in .env)
 require_approval: true           # NOTHING is sent until you press Approve & send in the web app
 packs_enabled: true              # build a tailored email + cover note for every strong match
+tailored_resume: true            # attach a resume re-ordered for each job (same facts; skills the job names first). false = always your uploaded resume
+check_open_before_writing: true  # open each job link before writing the application; skip it if the posting has closed
 preview_per_day: 5
 
 timezone: Asia/Kolkata
@@ -339,6 +341,16 @@ careers_crawl:
                                   # read a little each run, remembered, so later runs carry on)
   commoncrawl_pages_per_target: 10
   extra_sites: []                 # any company website: - https://example.com
+  board_search_queries:           # weekly web search on the job-board hosts themselves (needs TAVILY_API_KEY):
+    - 'site:jobs.lever.co intern India OR Bengaluru OR Chennai OR Hyderabad'
+    - 'site:jobs.ashbyhq.com intern OR "new grad" India'
+    - 'site:job-boards.greenhouse.io OR site:boards.greenhouse.io intern India'
+    - 'site:apply.workable.com intern OR fresher India'
+    - 'site:myworkdayjobs.com intern India Bengaluru OR Hyderabad OR Chennai'
+    - 'site:eightfold.ai careers intern India'
+    - 'site:keka.com careers intern OR fresher'
+    - 'site:zohorecruit.in OR site:zohorecruit.com intern OR fresher'
+    - 'site:freshteam.com jobs intern OR fresher India'
   github_lists:                   # raw URLs of public startup lists (markdown or JSON)
     - https://raw.githubusercontent.com/hemanth/bangalore-startups/master/startups.json
     - https://raw.githubusercontent.com/pHequals7/isjb/main/data/accel.json
@@ -360,6 +372,8 @@ careers_crawl:
     - {url: "https://raw.githubusercontent.com/Amarendar112/hyderabad-startups-map/HEAD/public/hyderabad_startups_list.csv", city: Hyderabad}
     # hemant2ai/India-Startups-Hiring (MIT): YC India, Rainmatter, Peak XV Surge, Shark Tank startups with careers links
     - https://raw.githubusercontent.com/hemant2ai/India-Startups-Hiring/HEAD/India_Startups_Directory.csv
+    - {url: "https://raw.githubusercontent.com/chennai-startups/chennai-startups.github.io/HEAD/source.js", city: Chennai}
+    - {url: "https://raw.githubusercontent.com/ragupathis/chennai-startups/HEAD/index.html", city: Chennai}
 
 source_minutes:                   # sources run side by side; one that takes longer is skipped for that run
   default: 12
@@ -369,6 +383,13 @@ source_minutes:                   # sources run side by side; one that takes lon
 # charge for the certificate later). Company names below are always dropped; names with words like Training,
 # Academy, Institute, EduTech, Skills, Careers, Placement are dropped by the rule filter too, and the AI check
 # rejects any listing that is really a course (filtering.course_check, scoring "training_company").
+# Startups page: VC / incubator portfolio pages whose HTML lists the companies' websites (funded startups that hire
+# and pay interns). Most fund sites draw their lists with JavaScript and give nothing; these three were checked.
+startup_portfolio_pages:
+  - {url: "https://www.bettercapital.vc/portfolio", name: Better Capital}
+  - {url: "https://www.primevp.in/portfolio", name: Prime Venture Partners}
+  - {url: "https://nsrcel.org/startups", name: "NSRCEL, IIM Bangalore"}
+
 paid_course_filter:
   companies: [mhtechin, training basket, codeatrix, codsoft, oasis infobyte, prodigy infotech, codealpha, cognifyz,
               technohacks, internpe, codtech, codtech it solutions, bharat intern, unified mentor, main flow services,
@@ -384,7 +405,7 @@ paid_course_filter:
               grras, grras solutions, cetpa, cetpa infotech, softcrayons, appwars, pantech elearning, kodnest,
               kodilla, i-medita, sinergia, fireblaze, datamites, 360digitmg, excelr, boston institute of analytics,
               ivy professional school, analytixlabs, learnvern, tutedude, internsathi, hackveda, techienest,
-              verzeo, edubridge, aiml genie]
+              verzeo, edubridge, aiml genie, nullclass, null class]
 
 notify:
   telegram_new_matches: true      # every new match (score >= min_score) goes to the Telegram group once

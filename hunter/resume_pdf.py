@@ -15,16 +15,21 @@ INK = colors.black   # black only: text, headings, rules and links
 MUTED = colors.black
 ACCENT = colors.black
 
-S = {
-    "name": ParagraphStyle("name", fontName="Helvetica-Bold", fontSize=19, leading=23, alignment=TA_CENTER, textColor=INK),
-    "contact": ParagraphStyle("contact", fontName="Helvetica", fontSize=9.2, leading=13, alignment=TA_CENTER, textColor=MUTED),
-    "h": ParagraphStyle("h", fontName="Helvetica-Bold", fontSize=10.5, leading=13, textColor=ACCENT, spaceBefore=11),
-    "b": ParagraphStyle("b", fontName="Helvetica", fontSize=10.5, leading=14.4, textColor=INK),
-    "bold": ParagraphStyle("bold", fontName="Helvetica-Bold", fontSize=10.5, leading=13.8, textColor=INK),
-    "right": ParagraphStyle("right", fontName="Helvetica", fontSize=9.2, leading=13.5, textColor=MUTED, alignment=2),
-    "url": ParagraphStyle("url", fontName="Helvetica", fontSize=9.5, leading=12.5, textColor=INK),
-    "it": ParagraphStyle("it", fontName="Helvetica-Oblique", fontSize=9.2, leading=12.5, textColor=MUTED),
-}
+def _styles(k=1.0):
+    """Text styles; k < 1 shrinks text and spacing so a longer resume still fits one page."""
+    return {
+        "name": ParagraphStyle("name", fontName="Helvetica-Bold", fontSize=19 * k, leading=23 * k, alignment=TA_CENTER, textColor=INK),
+        "contact": ParagraphStyle("contact", fontName="Helvetica", fontSize=9.2 * k, leading=13 * k, alignment=TA_CENTER, textColor=MUTED),
+        "h": ParagraphStyle("h", fontName="Helvetica-Bold", fontSize=10.5 * k, leading=13 * k, textColor=ACCENT, spaceBefore=11 * k * k),
+        "b": ParagraphStyle("b", fontName="Helvetica", fontSize=10.5 * k, leading=14.4 * k, textColor=INK),
+        "bold": ParagraphStyle("bold", fontName="Helvetica-Bold", fontSize=10.5 * k, leading=13.8 * k, textColor=INK),
+        "right": ParagraphStyle("right", fontName="Helvetica", fontSize=9.2 * k, leading=13.5 * k, textColor=MUTED, alignment=2),
+        "url": ParagraphStyle("url", fontName="Helvetica", fontSize=9.5 * k, leading=12.5 * k, textColor=INK),
+        "it": ParagraphStyle("it", fontName="Helvetica-Oblique", fontSize=9.2 * k, leading=12.5 * k, textColor=MUTED),
+    }
+
+
+S = _styles()
 
 
 def _esc(t, bold_numbers=False):
@@ -48,14 +53,27 @@ def _row(left, right, lstyle="bold"):
     return t
 
 
-def _bullets(texts):
-    return ListFlowable([ListItem(Paragraph(_esc(t, True), S["b"]), leftIndent=11, value="•") for t in texts],
+def _bullets(texts, bold_numbers=True):
+    return ListFlowable([ListItem(Paragraph(_esc(t, bold_numbers), S["b"]), leftIndent=11, value="•") for t in texts],
                         bulletType="bullet", start="•", leftIndent=11, bulletFontSize=8, spaceBefore=2, spaceAfter=3)
 
 
 def render(pack, contact_email, path):
+    """One-page PDF: built at full size, then a little smaller each time until it fits one page."""
+    global S
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        for k in (1.0, 0.95, 0.9, 0.86, 0.82):
+            S = _styles(k)
+            if _build(pack, contact_email, path) == 1:
+                break
+    finally:
+        S = _styles()
+    return path
+
+
+def _build(pack, contact_email, path):
     doc = SimpleDocTemplate(str(path), pagesize=A4, leftMargin=17 * mm, rightMargin=17 * mm,
                             topMargin=14 * mm, bottomMargin=13 * mm,
                             title=f"{MASTER['name']} - Resume", author=MASTER["name"])
@@ -67,8 +85,15 @@ def render(pack, contact_email, path):
                    f"<link href='https://{m['linkedin']}' color='#000000'>{m['linkedin']}</link>", S["contact"]),
          Spacer(1, 2)]
 
+    if pack.get("summary"):
+        f += _section("Summary")
+        f.append(Paragraph(_esc(pack["summary"]), S["b"]))
+
     f += _section("Education")
     for e in m["education"]:
+        if not e.get("detail") and not e.get("years"):  # school results: one line
+            f += [Paragraph(f"<b>{_esc(e['school'])}</b> &nbsp;&middot;&nbsp; {_esc(e['degree'])}", S["b"]), Spacer(1, 2)]
+            continue
         f.append(_row(f"<b>{_esc(e['school'])}</b>", e["years"]))
         line = e["degree"] + (f" &nbsp;&middot;&nbsp; {e['detail']}" if e["detail"] else "")
         f += [Paragraph(line, S["b"]), Spacer(1, 3)]
@@ -81,7 +106,10 @@ def render(pack, contact_email, path):
 
     f += _section("Projects")
     order = pack["bullet_order"]
-    for p in m["projects"]:
+    by_id = {p.get("id"): p for p in m["projects"]}
+    projects = [by_id[i] for i in pack.get("project_order") or [] if i in by_id]
+    projects += [p for p in m["projects"] if p not in projects]
+    for p in projects:
         title = f"<b>{_esc(p['title'])}</b>"
         f.append(_row(title, p["dates"]))
         if p.get("link"):  # repo URL as plain black text under the title
@@ -96,9 +124,13 @@ def render(pack, contact_email, path):
         ids = [b for b in order if b in {x["id"] for x in e["bullets"]}]
         f.append(_bullets([pack["bullets"][b] for b in ids]))
 
+    if m.get("achievements"):
+        f += _section("Achievements & Leadership")
+        f.append(_bullets(m["achievements"], bold_numbers=False))
+
     if m.get("certifications"):
         f += _section("Certifications")
         f.append(Paragraph(" &nbsp;&middot;&nbsp; ".join(_esc(c) for c in m["certifications"]), S["b"]))
 
     doc.build(f)
-    return path
+    return doc.page

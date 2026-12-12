@@ -348,7 +348,7 @@ export default function Startups({ api, isStatic, toast, P }) {
       <div className="no-bar mt-6 flex gap-1 overflow-x-auto border-b border-slate-200">
         {Object.entries(FOCUS).map(([k, v]) => (
           <button key={k} onClick={() => setFocus(k)} className={`-mb-px whitespace-nowrap border-b-2 px-3 pb-2.5 text-[14px] font-medium transition ${focus === k ? "border-slate-900 text-slate-900" : "border-transparent text-slate-500 hover:text-slate-800"}`}>
-            {v.label}<span className="ml-1.5 tabular-nums text-slate-400">{real.filter(v.test).length}</span>
+            {v.label}<span className="ml-1.5 tabular-nums text-slate-400">{d ? real.filter(v.test).length : "…"}</span>
           </button>
         ))}
       </div>
@@ -371,9 +371,9 @@ export default function Startups({ api, isStatic, toast, P }) {
           <input value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} placeholder="Search name, city, role, technology" className="input !pl-9" />
         </div>
         <select value={f.state} onChange={(e) => setF({ ...f, state: e.target.value, district: "" })} className="input !w-auto cursor-pointer max-sm:!w-full">
-          <option value="south">South India ({STATES.reduce((n, s) => n + (stateCounts[s] || 0), 0)})</option>
-          {STATES.map((s) => <option key={s} value={s}>{s} ({stateCounts[s] || 0})</option>)}
-          <option value="all">All India ({base.length})</option>
+          <option value="south">South India{d ? ` (${STATES.reduce((n, s) => n + (stateCounts[s] || 0), 0)})` : ""}</option>
+          {STATES.map((s) => <option key={s} value={s}>{s}{d ? ` (${stateCounts[s] || 0})` : ""}</option>)}
+          <option value="all">All India{d ? ` (${base.length})` : ""}</option>
           {Object.entries(stateCounts).filter(([s]) => s && !STATES.includes(s)).sort((a, b) => b[1] - a[1]).map(([s, n]) => <option key={s} value={s}>{s} ({n})</option>)}
         </select>
         <select value={f.district} onChange={(e) => setF({ ...f, district: e.target.value })} className="input !w-auto cursor-pointer max-sm:!w-full" disabled={!districts.length}>
@@ -392,7 +392,7 @@ export default function Startups({ api, isStatic, toast, P }) {
         {chip("hiring", "Has open roles")}{chip("email", "Has an email")}{chip("fresher", "Takes interns / freshers")}
         {chip("all", "Show all, even without hiring signs")}
         {JSON.stringify(f) !== JSON.stringify(EMPTY) && <button onClick={() => setF(EMPTY)} className="btn-link ml-1 text-[13px]">Clear</button>}
-        <span className="ml-auto text-[13px] text-slate-500">{list.length.toLocaleString("en-IN")} startups</span>
+        <span className="ml-auto text-[13px] text-slate-500">{d ? `${list.length.toLocaleString("en-IN")} startups` : "Loading startups…"}</span>
       </div>
 
       {!d && <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="h-48 animate-pulse rounded-xl bg-white" />)}</div>}

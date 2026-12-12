@@ -191,6 +191,27 @@ def sent_to(acc, items):
     return out
 
 
+def emailed_since(acc, targets, since):
+    """targets: addresses ("hr@acme.in") or domains ("@acme.in"). The ones Gmail's Sent folder has an email to since
+    `since` (a date): applications you wrote yourself count, not only the ones InternSearch sent."""
+    out = set()
+    if not targets or env("HUNTER_FAKE") == "1" or not password(acc):
+        return out
+    m = _imap(acc)
+    try:
+        m.select(_folder(m, "\\Sent", "[Gmail]/Sent Mail"), readonly=True)
+        for t in targets:
+            clean = re.sub(r'[\s"\\()]', "", t)
+            if not clean:
+                continue
+            _, ids = m.search(None, f'(SINCE "{since.strftime("%d-%b-%Y")}" TO "{clean}")')
+            if ids and ids[0].split():
+                out.add(t)
+    finally:
+        m.logout()
+    return out
+
+
 def read_commands(acc, days=10):
     """Emails you send yourself with 'InternSearch' in the subject (or replies to its report emails), and the ones
     the people in SYNC_FROM send you (the website's Sync button, pressed on their own Gmail).

@@ -334,7 +334,47 @@ function Home({ jobs, ov, stats, P, act, go, opened, pending }) {
         {best.length ? <div className="card divide-y divide-slate-100 overflow-hidden">{best.map((r) => <JobRow key={r.id} r={r} act={act} opened={opened[r.id]} />)}</div>
           : <div className="card p-8 text-center text-slate-500">No internships yet. The next hourly search will add some.</div>}
       </section>
+      <LearnCard learn={stats?.learn} act={act} />
     </div>
+  );
+}
+
+// Skills that keep coming up in jobs that fit you but aren't on your profile (hunter/learn.py)
+function LearnCard({ learn, act }) {
+  const [open, setOpen] = useState("");
+  const items = learn?.skills || [];
+  if (!items.length) return null;
+  const big = Math.max(1, ...items.map((x) => x.jobs));
+  return (
+    <section>
+      <div className="mb-2 flex items-baseline justify-between gap-3">
+        <h2 className="flex items-center gap-2 text-lg font-semibold"><GraduationCap className="h-5 w-5 text-brand-600" /> What to learn next</h2>
+        <span className="text-xs text-slate-400">from {learn.jobs_read} jobs that fit you (last 45 days)</span>
+      </div>
+      <div className="card p-5">
+        <p className="mb-3 text-sm text-slate-500">Skills these jobs ask for that your profile doesn't show yet. Learning the top one (and putting a project with it on your resume) opens the most doors. Click one to see jobs asking for it.</p>
+        <div className="space-y-1.5">
+          {items.map((x) => (
+            <div key={x.skill}>
+              <button onClick={() => setOpen(open === x.skill ? "" : x.skill)}
+                className={`grid w-full grid-cols-[8.5rem_1fr_5.5rem] items-center gap-3 rounded-md px-1 py-1 text-left text-sm transition ${open === x.skill ? "bg-slate-100" : "hover:bg-slate-50"}`}>
+                <span className="truncate font-medium text-slate-700">{x.skill}</span>
+                <span className="h-2 overflow-hidden rounded-full bg-slate-100"><span className="block h-full rounded-full bg-brand-500" style={{ width: `${Math.max(4, (100 * x.jobs) / big)}%` }} /></span>
+                <span className="text-right tabular-nums text-slate-500">{x.jobs} job{x.jobs === 1 ? "" : "s"}</span>
+              </button>
+              {open === x.skill && (
+                <div className="mb-2 ml-1 mt-1 space-y-1 border-l-2 border-slate-200 pl-3 text-[13px]">
+                  <div className="text-slate-400">{x.required} of them list it as required{x.jobs > x.required ? `, ${x.jobs - x.required} as nice to have` : ""}. For example:</div>
+                  {x.examples.map((e) => (
+                    <button key={e.id} onClick={() => act.open(e.id)} className="block text-left text-brand-700 hover:underline">{e.title} · {e.company}</button>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
   );
 }
 

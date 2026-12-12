@@ -14,7 +14,7 @@ from fastapi import Body, FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import details, filtering, llm, mailer, pack, pipeline
+from . import details, filtering, learn, llm, mailer, pack, pipeline
 from .common import CONFIG, HOME, MASTER, OUT, ROOT, VAULT, env, log, now_ist, today_str
 from .db import connect, event, meta_get, meta_set
 from .sources import boards
@@ -604,6 +604,7 @@ def stats():
                 "applied": q("SELECT COUNT(*) FROM emails WHERE kind='initial' AND preview=0"),
                 "reject_reasons": dict(reasons.most_common()),
                 "sources": [{"name": k, "seen": v, "relevant": good.get(k, 0)} for k, v in seen.most_common()],
+                "learn": learn.what_to_learn(con),
                 "last_run": meta_get(con, "last_run", "")}
     finally:
         con.close()

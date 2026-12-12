@@ -341,4 +341,39 @@ def from_failory(con):
     return n
 
 
-COLLECTORS.update({"iitm_respark": from_iitm_respark})  # Failory: its page markup gave no entries; left out
+# ---------------------------------------------------------------- VC / incubator portfolio pages
+# Funded startups hire for real and pay their interns (no course sellers). Only pages whose HTML carries the
+# company links work (many fund sites draw theirs with JavaScript): config.yaml startup_portfolio_pages.
+_NOT_STARTUP = re.compile(r"(?:^|\.)(?:linkedin|twitter|x|facebook|instagram|youtube|youtu|medium|github|google|apple|"
+                          r"wikipedia|crunchbase|tracxn|angel|wellfound|t|wa|whatsapp|bit|calendly|typeform|notion|substack|"
+                          r"webflow|wix|wordpress|squarespace|vimeo|spotify|amazonaws|cloudfront|gstatic|typekit|docsend|"
+                          r"jsdelivr|unpkg|onetrust|hubspot|lnkd|tinyurl|rzp|gmpg|crisp|supabase|schema|w3|goo|linktr|"
+                          r"economictimes|yourstory|inc42|techcrunch|livemint|forbes|bloomberg|reuters|vccircle|entrackr|"
+                          r"moneycontrol|business-standard|thehindu|ndtv|indiatimes)\.[a-z.]+$", re.I)
+
+
+def from_portfolios(con):
+    from ..common import CONFIG
+    con.execute(META)
+    n = 0
+    for page in CONFIG.get("startup_portfolio_pages") or []:
+        url, label = (page.get("url"), page.get("name", "")) if isinstance(page, dict) else (page, "")
+        r = polite.get(url)
+        if r is None or r.status_code != 200:
+            log.info("portfolio page %s: not readable", url)
+            continue
+        own = re.sub(r"^www\.", "", domain_of(r.url))
+        seen = set()
+        for link in re.findall(r'href\s*=\s*["\'](https?://[^"\'#?\s]+)', r.text):
+            host = re.sub(r"^www\.", "", domain_of(link))
+            if not host or host in seen or own.split(".")[0] in host or _NOT_STARTUP.search(host) or host.count(".") > 2:
+                continue
+            seen.add(host)
+            name = host.split(".")[0].replace("-", " ").title()
+            n += _add(con, f"https://{host}", name, "portfolio", sector=f"portfolio: {label or own}", directory_url=url)
+        con.commit()
+    return n
+
+
+COLLECTORS.update({"iitm_respark": from_iitm_respark,  # Failory: its page markup gave no entries; left out
+                   "portfolio": from_portfolios})

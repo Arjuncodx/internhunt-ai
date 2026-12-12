@@ -5,7 +5,7 @@ import shutil
 import time
 from datetime import date
 
-from . import contacts, details, filtering, mailer, pack, report, scoring
+from . import contacts, details, filtering, liveness, mailer, pack, report, scoring, tailor
 from .common import COMPANIES, CONFIG, MASTER, OUT, ROOT, VAULT, HOME, env, fake_mode, job_id, log, now_ist, today_str
 from .db import event, meta_get, meta_set, upsert_job
 from .llm import LLMBudgetExceeded, LLMBusy, ask_json
@@ -348,6 +348,19 @@ def resume_file(acc):
     return f if f.exists() else None
 
 
+def resume_for(j, acc):
+    """The resume attached to this application: one tailored to the job (your own facts, re-ordered so the skills
+    this job names come first; config tailored_resume, on by default), else the one you uploaded."""
+    base = resume_file(acc)
+    if not CONFIG.get("tailored_resume", True):
+        return base
+    try:
+        return tailor.make(j, acc["email"], OUT / "resumes" / f"{j['id']}.pdf")
+    except Exception as e:
+        log.warning("tailored resume failed for %s, using the uploaded one: %s", j.get("id"), e)
+        return base
+
+
 def _resume_accounts():
     accs = []
     for a in CONFIG["accounts"]:
@@ -396,15 +409,44 @@ def write_pack_files(j, p, acc):
     return d.relative_to(HOME).as_posix()
 
 
+FREE_MAIL = ("gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "live.com", "yahoo.com", "yahoo.co.in",
+             "rediffmail.com", "icloud.com", "proton.me", "protonmail.com", "zoho.com", "zohomail.in")
+_GMAIL_SENT = {}  # target -> (emailed?, checked at): Gmail's Sent folder, re-checked after an hour
+
+
+def _emailed_in_gmail(addr):
+    """You emailed this address, or anyone at its company's domain, from Gmail within company_cooldown_days: by hand or
+    through InternSearch. Read from Gmail's Sent folder, so applications written outside InternSearch count too.
+    Personal mail domains (gmail.com...) count only for the exact address."""
+    addr = (addr or "").strip().lower()
+    if "@" not in addr:
+        return False
+    dom = addr.rsplit("@", 1)[1]
+    targets = [addr] + ([f"@{dom}"] if dom not in FREE_MAIL else [])
+    todo = [t for t in targets if t not in _GMAIL_SENT or time.time() - _GMAIL_SENT[t][1] > 3600]
+    if todo:
+        from datetime import timedelta
+        since = now_ist().date() - timedelta(days=CONFIG.get("company_cooldown_days", 30))
+        try:
+            hit = mailer.emailed_since(CONFIG["accounts"][0], todo, since)
+        except Exception as e:
+            log.warning("Gmail Sent check failed (%s): going by InternSearch's own records", e)
+            hit = set()
+        for t in todo:
+            _GMAIL_SENT[t] = (t in hit, time.time())
+    return any(_GMAIL_SENT[t][0] for t in targets)
+
+
 def _recently_emailed(con, company, addr, job_id_):
-    """Same company (or same address) already emailed within company_cooldown_days: one application per company."""
+    """Same company (or same address) already emailed within company_cooldown_days: one application per company.
+    Counts InternSearch's own sends and anything in Gmail's Sent folder to that address or company domain."""
     days = CONFIG.get("company_cooldown_days", 30)
     for r in con.execute("""SELECT e.to_addr, j.company FROM emails e JOIN jobs j ON j.id=e.job_id
                             WHERE e.kind='initial' AND e.preview=0 AND e.job_id!=? AND julianday(?) - julianday(e.day) < ?""",
                          (job_id_, today_str(), days)):
         if (addr and r["to_addr"] == addr) or _co(r["company"]) == _co(company):
             return True
-    return False
+    return _emailed_in_gmail(addr)
 
 
 def decide(j, p):
@@ -446,6 +488,13 @@ def build_packs(con):
                 con.execute("UPDATE jobs SET status='closed', note='already applied to this company recently' WHERE id=?", (j["id"],))
                 con.commit()
                 continue
+            if CONFIG.get("check_open_before_writing", True) and not fake_mode():
+                live, why = liveness.check(j)
+                if live == "closed":
+                    con.execute("UPDATE jobs SET status='closed', note=? WHERE id=?", (f"posting closed: {why}", j["id"]))
+                    con.commit()
+                    log.info("skipped, posting closed (%s): %s %s", why, j["company"], j["title"])
+                    continue
             acc = _assign_account(con, j["score"])
             p = pack.make(j, kind=j["track"])
         except LLMBudgetExceeded:
@@ -491,8 +540,7 @@ def code(jid):
 def make_drafts(con, limit=20):
     """Every application waiting for approval gets a Gmail draft (email + resume). Nothing is sent."""
     acc = CONFIG["accounts"][0]
-    pdf = resume_file(acc)
-    if not pdf:
+    if not resume_file(acc) and not CONFIG.get("tailored_resume", True):
         log.warning("no resume in profile/resumes: drafts are made without it")
     rows = con.execute("""SELECT * FROM jobs WHERE status='approval' AND COALESCE(draft_id,'')='' AND contact_email!=''
                           ORDER BY score DESC LIMIT ?""", (limit,)).fetchall()
@@ -505,6 +553,7 @@ def make_drafts(con, limit=20):
             con.execute("UPDATE jobs SET status='closed', note='already applied to this company recently' WHERE id=?", (j["id"],))
             continue
         p = json.loads(f.read_text(encoding="utf-8"))
+        pdf = resume_for(dict(j), acc)
         try:
             mid = mailer.save_draft(acc, j["contact_email"], p["subject"], p["email"], pdf)
         except Exception as e:
@@ -858,7 +907,7 @@ def send(con, only_job=None):
                 con.commit()
                 continue
             p = json.loads((OUT / "packs" / f"{j['id']}.json").read_text(encoding="utf-8"))
-            pdf = resume_file(acc)
+            pdf = resume_for(j, acc)
             if n:
                 time.sleep(random.uniform(40, 110))  # human-like spacing between applications
             try:
@@ -1033,7 +1082,8 @@ def refresh_startups(con, minutes=10.0):
     con.commit()
     left = max((end - time.time()) / 60, minutes / 2)
     if left >= 1:
-        out["read"] = startups.run(limit=600, workers=12, minutes=left)
+        # 40 different startups' sites at once (each site still gets one request at a time): ~135 read a minute
+        out["read"] = startups.run(limit=4000, workers=40, minutes=left)
     log.info("startups: %s", out)
     return out
 
@@ -1072,7 +1122,7 @@ def run_cycle(con, force_report=False, sources=None):
         log.warning("Telegram new-match message failed: %s", e)
     try:  # the Startups page: collect Indian startups from the directories, then read a batch of their sites.
         # A fixed slice before the applications are written: those stop at RUN_DEADLINE and go on next hour.
-        refresh_startups(con, minutes=6)
+        refresh_startups(con, minutes=8)
     except Exception as e:
         log.warning("startup reading failed: %s", e)
     build_packs(con)

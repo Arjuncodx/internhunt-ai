@@ -91,20 +91,23 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
 
+      # The log is public: on failure only the error's type is printed (its message could quote a job's text).
       - name: Build website (data encrypted)
+        id: site
         if: always() && steps.load.outcome == 'success'
         run: |
           cd web && npm ci --no-audit --no-fund --silent && VITE_STATIC=1 npm run build --silent > /dev/null && cd ..
-          python -m hunter site web/dist-static > /dev/null 2>&1
+          python -m hunter site web/dist-static > /dev/null 2> site.err || { echo "website build failed: $(tail -1 site.err | cut -d: -f1 | cut -c1-80)"; exit 1; }
           test -s web/dist-static/data.enc
 
+      # only a website that has its data is published: a failed build keeps the last good one online
       - uses: actions/upload-pages-artifact@v3
-        if: always() && steps.load.outcome == 'success'
+        if: always() && steps.site.outcome == 'success'
         with:
           path: web/dist-static
 
       - id: deploy_try
-        if: always() && steps.load.outcome == 'success'
+        if: always() && steps.site.outcome == 'success'
         continue-on-error: true
         uses: actions/deploy-pages@v4
 

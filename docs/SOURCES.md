@@ -75,6 +75,8 @@ Thousands of companies are covered over a few days.
 | Personio | `{slug}.jobs.personio.de` | `/xml` | allowed |
 | BambooHR | `{slug}.bamboohr.com/careers` | `/careers/list` | allowed |
 | Rippling | `ats.rippling.com/{slug}` | `api.rippling.com/platform/api/ats/v1/board/{slug}/jobs` | allowed |
+| Workday | `{tenant}.wdN.myworkdayjobs.com/{site}` | `/wday/cxs/{tenant}/{site}/jobs` with the board's own India location filter, then `/wday/cxs/.../job/...` for roles in your field (15 per board) | allows the jobs API |
+| Eightfold | `{tenant}.eightfold.ai/careers` | `/api/apply/v2/jobs?domain=...&location=India`, or `/api/pcsx/search` on migrated tenants | allows `/api/apply`, `/api/pcsx` |
 | Kula and other careers pages | `careers.kula.ai/{slug}`, any `/careers` page | schema.org JobPosting markup, else links that look like single openings. A few new ones are opened for location and details | checked per site |
 
 **Not read, on purpose**
@@ -82,13 +84,17 @@ Thousands of companies are covered over a few days.
 | Platform | Why |
 |---|---|
 | SmartRecruiters API | robots.txt allows only LinkedIn's crawler. It also gave 0 good matches. |
-| Darwinbox | Real company portals sit behind a Cloudflare block and challenge. |
-| Workday | robots.txt allows the jobs API, but it answers automated (non-browser) clients with HTTP 429. That is bot detection, so it is not worked around. |
+| Darwinbox (recognised, not read) | Its firewall turns away every non-browser client (HTTP 403 whatever the headers); faking a browser would be dodging bot detection. |
 | Turbohire | robots.txt `Disallow: /` (Googlebot only). |
 | Superset | Campus platform; jobs are behind a student login. |
 | HireQuotient, SpringRecruit | No public job boards. |
 
-**Possible later:** JazzHR (its sitemaps list about 4,400 boards).
+Workday and Eightfold were added in Dec 2026 following career-ops (github.com/career-ops-hq/career-ops, MIT). Workday
+used to answer HTTP 429 to automated clients; in Dec 2026 it answered the honest InternSearch User-Agent normally. If a
+tenant answers 429 again, that board is skipped for the run: never retried around, never disguised.
+
+**Possible later:** JazzHR (its sitemaps list about 4,400 boards), Oracle Recruiting Cloud (JPMorgan, Oracle, Amex,
+Dell: the API works but needs per-company location ids).
 
 ## Where companies come from
 
@@ -108,13 +114,16 @@ Thousands of companies are covered over a few days.
 | GitHub `harshamv/Bangalore-startups-companies-list` | ~600 Bangalore startups | HTML links in the README |
 | GitHub `AshutoshMore142k4/pune_hiring_startups` `seed/companies.csv` | ~45 Pune startups | has careers URLs and job-board slugs |
 | Fliar BI `Busineessfree/india-startup-funding` sample CSV | ~2,160 funded Indian startups (2015-2026), with city | CC BY-NC 4.0, attribution "Fliar BI"; personal, non-commercial use |
+| GitHub `chennai-startups/chennai-startups.github.io`, `ragupathis/chennai-startups` | ~50 Chennai product startups | small, older lists |
+| VC / incubator portfolio pages (`config.yaml` `startup_portfolio_pages`): Better Capital, Prime Venture Partners, NSRCEL (IIM Bangalore) | ~260 funded startups | daily; only pages whose HTML holds the company links (most fund sites draw theirs with JavaScript and give nothing) |
 | Common Crawl `careers.kula.ai/*` | Kula (Indian ATS) hosted careers pages | read as careers pages |
 | GitHub `pHequals7/isjb` `data/*.json` | ~490 VC-backed Indian startups (Accel, Peak XV, Lightspeed, Nexus, Bessemer, GC, Blume) | has domains |
 | Common Crawl URL index (`index.commoncrawl.org`) | Nov 2026 snapshot: ~220 Keka, ~100 Freshteam, ~16 + 57 Zoho Recruit boards; plus Lever, Greenhouse, Ashby... | reads the 12 newest snapshots, newest first (each one caught different companies); often overloaded (502/504), so it retries and every finished board/snapshot pair is remembered, so later runs carry on |
+| Web search on the board hosts (`careers_crawl.board_search_queries`, e.g. `site:jobs.lever.co intern India`) | new each week | Tavily / Serper, one search per query, weekly; every Lever, Greenhouse, Ashby, Workable, Keka, Zoho, Workday or Eightfold board in the results is added. Idea from career-ops |
 
 The discovery sources are machine-readable datasets with documented APIs. They are used as documented: a descriptive User-Agent, one request at a time, and at most weekly. Company websites and job boards are only read where their robots.txt allows.
 
-**Not usable:** Startup India / DPIIT, NASSCOM and the MCA company master data. They have no machine-readable list with websites.
+**Not usable:** Startup India / DPIIT (its data API's robots.txt disallows all bots; the public DPIIT datasets on GitHub hold counts per state, not companies), NASSCOM and the MCA company master data (no machine-readable list with websites), StartupTN and T-Hub (no public directory pages).
 
 ## Indian job sites not read
 

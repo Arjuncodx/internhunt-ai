@@ -283,6 +283,12 @@ def read(row):
     strong = company_check.signs(text_all[:80000])
     if len(strong) >= 2 or filtering.STAFFING_BRANDS.search(row["name"] or ""):
         return {"status": "blocked", "reason": "site sells courses / certificate internships or is an agency: " + ", ".join(strong[:3])}
+    if filtering.blocked_company(row["name"] or "") or filtering.blocked_company(host):
+        return {"status": "blocked", "reason": "course / certificate-internship seller (blocklist)"}
+    # careers page only: a home page's fees are for customers (a fintech's "joining fee" for its card)
+    fee = filtering.asks_to_pay(_text(pages.get("careers", "")))
+    if fee:  # an "internship" you pay for is a course, whatever the site calls it
+        return {"status": "blocked", "reason": f"asks interns to pay ('{fee}')"}
     city, district, state, pin = locate(text_all, row.get("city") or "")
     if not state and FOREIGN_ONLY.search(text_all[:20000]) and not INDIA_SIGNS.search(text_all):
         return {"status": "not_india", "reason": "no sign of an Indian office on the site"}
@@ -464,6 +470,8 @@ def listing(con):
             r = dict(r)
             if not matching.recent(r) or not matching.fresher_level(r)[0]:
                 continue
+            if filtering.asks_to_pay(f"{r['title'] or ''}\n{(r['description'] or '')[:8000]}"):
+                continue  # asks you to pay: a course dressed as a role
             roles.setdefault(r["company_key"], []).append(r)
         # scored against your profile (cached); roles of another field (sales, HR...) are dropped like on Companies
         from . import intel
@@ -482,7 +490,8 @@ def listing(con):
     out = []
     for r in con.execute("SELECT * FROM startups WHERE status='ok'"):
         s = dict(r)
-        if company_check.key(s["name"] or "") in bad or filtering.STAFFING_BRANDS.search(s["name"] or ""):
+        if company_check.key(s["name"] or "") in bad or filtering.STAFFING_BRANDS.search(s["name"] or "") \
+                or filtering.blocked_company(s["name"] or "") or filtering.blocked_company(s["key"] or ""):
             continue
         s["emails"] = json.loads(s["emails"] or "[]")
         rs = [x for x in roles.get(s["company_key"], []) if not matching_abroad(x["location"])]

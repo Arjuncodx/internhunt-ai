@@ -139,10 +139,10 @@ def posted_label(posted_at):
 # Anything that asks the candidate for money, or is a course dressed up as an internship, is dropped.
 FEE = re.compile(
     r"(registration|enrol?l?ment|training|course|program(?:me)?|joining|processing|certificat(?:e|ion)|kit|security|"
-    r"refundable|admission|onboarding|application|interview|placement|documentation|verification|laptop|internship)\s+(fee|fees|charges?|deposit|amount)"
+    r"refundable|admission|onboarding|application|interview|placement|documentation|verification|laptop|internship)\s+(fee|fees|charges?|deposit|amount)\b"
     r"|\b(pay|deposit|invest)\s+(?:a\s+|the\s+)?(?:nominal\s+|one[- ]time\s+|small\s+)?(?:fee|amount|rs\.?|inr|₹)"
     r"|\b(?:rs\.?|inr|₹)\s?\d[\d,]*\s*(?:/-)?\s*(?:as|towards|for)\s+(?:the\s+)?(?:registration|training|course|certificate|kit)"
-    r"|fee\s+(?:of|is)\s+(?:rs\.?|inr|₹)|paid\s+(?:internship|training)\s+program|internship\s+fee|pay\s+(?:to|for)\s+(?:join|the\s+internship)",
+    r"|fee\s+(?:of|is)\s+(?:rs\.?|inr|₹)|paid\s+training\s+program|internship\s+fee|pay\s+(?:to|for)\s+(?:join|the\s+internship)",
     re.I)
 COURSE_TITLE = re.compile(
     r"\b(course|bootcamp|boot camp|masterclass|workshop|certification program|training program(?:me)?|"
@@ -217,6 +217,34 @@ def course_check(job):
     return True, ""
 
 
+_PAY_NEG = re.compile(r"\b(no|not|never|zero|without|free of|don't|do not|doesn't|does not|nor|cover|covers|covered|"
+                      r"reimburs\w*|sponsor\w*|waived?|refunded)\b[^.]*$", re.I)
+_PAY_WHO = re.compile(r"\b(you|your|candidates?|interns?|students?|applicants?|participants?|trainees?|selected|aspirants?)\b"
+                      r"|(?:₹|\brs\.?|\binr|\$|\busd)\s?\d", re.I)
+_PAY_TO_YOU = re.compile(r"^\W{0,10}(?:₹|rs\.?|inr|\$|usd)?\s?[\d,.]+\s*(?:usd|inr)?\s*(?:/|per)\s*(?:hour|hr|month|mo|annum|year|day)"
+                         r"|^[^.]{0,30}\b(?:stipend|salary|ctc)\b", re.I)
+
+
+def asks_to_pay(text):
+    """The words where a page asks the candidate for money (a training / registration / certificate fee...), or "".
+    "We never charge a registration fee" does not count. A stipend paid TO you is fine and never matches."""
+    for m in FEE.finditer(text or ""):
+        before = text[max(0, m.start() - 100):m.start()]
+        if _PAY_NEG.search(before):
+            continue  # "we never charge a fee", "we cover the application fees"
+        if _PAY_TO_YOU.search(text[m.end():m.end() + 60]):
+            continue  # "Pay amount: $25 per hour" is pay TO you
+        if not _PAY_WHO.search(text[max(0, m.start() - 100):m.end() + 100]):
+            continue  # "processing fees", "placement fees" of a business, not something you are asked to pay
+        return m.group(0)[:40]
+    return ""
+
+
+def blocked_company(name):
+    """On the course-seller blocklist (config paid_course_filter.companies), by name or website."""
+    return _blocked_company(name)
+
+
 def scam_check(job):
     """(False, why) for fee-charging / course / scam listings. Rules only; the AI double-checks later.
     Unpaid and paid internships are both fine: only listings that ask YOU to pay are blocked."""
@@ -227,11 +255,9 @@ def scam_check(job):
     if not ok:
         return False, why
     for src in (title, desc):
-        for m in FEE.finditer(src):
-            before = src[max(0, m.start() - 40):m.start()].lower()
-            if re.search(r"\b(no|not|never|zero|without|free of|don't|do not|nor)\b[^.]*$", before):
-                continue  # "we never charge a registration fee"
-            return False, f"asks candidate to pay ('{m.group(0)[:40]}')"
+        hit = asks_to_pay(src)
+        if hit:
+            return False, f"asks candidate to pay ('{hit}')"
     m = SCAM.search(desc)
     if m:
         return False, f"scam sign ('{m.group(0)[:40]}')"

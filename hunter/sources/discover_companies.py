@@ -20,7 +20,7 @@ from urllib.parse import urljoin, urlparse
 
 import requests
 
-from ..common import COMPANIES, CONFIG, ROOT, log, now_ist, strip_html
+from ..common import COMPANIES, CONFIG, ROOT, env, log, now_ist, strip_html
 from ..db import meta_get, meta_set
 from . import ats, polite
 
@@ -284,7 +284,8 @@ def from_github_lists(con):
             continue
         pairs = []
         try:  # JSON: {"Name": "https://site"}, or a list of objects (top level or under "companies"/"startups")
-            data = r.json()
+            body = re.sub(r"^\s*(?:var|let|const)\s+\w+\s*=\s*", "", r.text).rstrip().rstrip(";")  # a .js data file
+            data = json.loads(body)
             if isinstance(data, dict) and all(isinstance(v, str) for v in list(data.values())[:20]):
                 pairs = [(k, v, city) for k, v in data.items()]
             else:
@@ -317,7 +318,7 @@ def _row_pair(row, city=""):
         board = ats.board_url(a, slug.lower())
     if board and ats.detect(board)[0] in ats.READERS:
         return name, board, city
-    for col in ("website", "url", "domain", "companydomain", "homepage", "careersurl", "careers", "careerlink"):
+    for col in ("website", "url", "weburl", "domain", "companydomain", "homepage", "careersurl", "careers", "careerlink"):
         site = row.get(col) or ""
         if site and " " not in site:
             return name, site if "://" in site else "https://" + site, city
@@ -342,6 +343,7 @@ CC_TARGETS = {
     "breezy": "*.breezy.hr", "teamtailor": "*.teamtailor.com", "rippling": "ats.rippling.com/*", "bamboohr": "*.bamboohr.com",
     "personio": "*.jobs.personio.de",
     "kula": "careers.kula.ai/*",  # Indian ATS: hosted pages listing openings as links
+    "workday": "*.myworkdayjobs.com", "eightfold": "*.eightfold.ai",  # multinationals with Indian offices
 }
 _HOSTED_TARGETS = {"kula"}
 
@@ -479,10 +481,33 @@ def from_wikidata_large(con):
     return n
 
 
+def from_web_search(con):
+    """Job boards found by searching the web for intern / fresher jobs on the board hosts themselves
+    ("site:jobs.lever.co intern India"): career-ops' cross-board queries, which find companies no list has yet.
+    Needs TAVILY_API_KEY or SERPER_API_KEY; queries in careers_crawl.board_search_queries (one search each, weekly)."""
+    from . import posts
+    fn = posts._tavily if env("TAVILY_API_KEY") else posts._serper if env("SERPER_API_KEY") else None
+    if not fn:
+        return 0
+    n = 0
+    for q in CFG.get("board_search_queries") or []:
+        try:
+            results = fn(q)
+        except Exception as e:
+            log.info("board search %r failed: %s", q, e)
+            continue
+        for r in results:
+            for a, s in ats.detect_all(f"{r.get('url') or ''} {r.get('text') or ''}"):
+                n += add_board(con, a, s, origin="websearch")
+        time.sleep(1)
+    con.commit()
+    return n
+
+
 COLLECTORS = {"own_lists": from_own_lists, "yc": from_yc, "wikidata": from_wikidata,
               "wikidata_south": from_wikidata_south, "wikidata_large": from_wikidata_large, "github_lists": from_github_lists, "infopark": from_infopark,
               "ulcyberpark": from_ulcyberpark,
-              "technopark": from_technopark, "commoncrawl": from_commoncrawl}
+              "technopark": from_technopark, "commoncrawl": from_commoncrawl, "web_search": from_web_search}
 # Sources that take several runs: they get the run's deadline and count as done only when this meta flag is set.
 _RESUMABLE = {"commoncrawl": "cc_complete", "infopark": "infopark_complete", "technopark": "technopark_complete"}
 
