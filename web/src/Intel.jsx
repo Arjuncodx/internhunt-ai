@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Bars, Funnel, Modal } from "./ui.jsx";
+import { Modal } from "./ui.jsx";
 import { appliedCos, marks } from "./store.js";
 import {
   ArrowLeft, ArrowUpRight, Bell, Check, CheckCircle2, ChevronDown, FileUp, Globe, MapPin, Plus, Search, ShieldCheck, Undo2, X,
@@ -239,8 +239,7 @@ const Select = ({ v, set, opts }) => (
 export default function Companies({ api, act: act0, opened = {}, go, initialTab, careers, isStatic, toast }) {
   const [raw, setD] = useState(null);
   // fresher roles from the last month (or two); each company's numbers are counted over that window only
-  const [days, setDays] = useState(() => +(sessionStorage.getItem("is_days") || 30));
-  useEffect(() => sessionStorage.setItem("is_days", days), [days]);
+  const days = 30;  // only roles posted in the last 30 days, everywhere
   const d = useMemo(() => {
     if (!raw) return null;
     const cut = Date.now() - days * 864e5, week = Date.now() - 7 * 864e5;
@@ -352,7 +351,7 @@ export default function Companies({ api, act: act0, opened = {}, go, initialTab,
           <h1 className="text-[26px] font-semibold tracking-tight text-slate-900">Companies</h1>
           <p className="mt-1 max-w-2xl text-[14px] text-slate-500">
             Established companies (mid-size and large) whose own job boards and careers pages are checked every few hours.
-            Only fresher and intern roles in AI, data and software, in India, posted in the last {days === 30 ? "month" : "2 months"}.
+            Only fresher and intern roles in AI, data and software, in India, posted in the last 30 days.
             Startups are on the <button onClick={() => go && go("startups")} className="underline decoration-slate-300 underline-offset-2 hover:text-slate-900">Startups</button> page, never repeated here.
           </p>
           {prof && <button onClick={() => go && go("profile")} className="mt-1 text-[12.5px] text-slate-400 hover:text-slate-800">Matching against {(prof.skills_canonical || []).length} skills · {prof.level} · <span className="underline underline-offset-2">edit</span></button>}
@@ -378,18 +377,6 @@ export default function Companies({ api, act: act0, opened = {}, go, initialTab,
 
       {d && tab === "companies" && (
         <div className="mt-5">
-          {/* charts: a click filters the list */}
-          <div className="grid gap-3 md:grid-cols-3">
-            <Bars title="Size (click one)" items={sizeBars} active={f.size} onPick={(k) => setF({ ...f, size: k })}
-              note="Size comes from Wikidata (employees, stock listing) or, when unknown, how many roles they have open." />
-            <Bars title="Cities (click one)" items={cityBars} active={f.city} onPick={(k) => setF({ ...f, city: k })} max={7} />
-            <Funnel steps={[
-              { label: "Companies not applied to yet", n: notApplied.length, onClick: () => setF({ ...f, all: true }) },
-              { label: "…with a role matching you 60%+", n: forYou.length, tone: "bg-slate-500", onClick: () => setF({ ...f, all: false }) },
-              { label: "…with a 75%+ role", n: notApplied.filter((c) => c.strong > 0).length, tone: "bg-emerald-600", onClick: () => setF({ ...f, all: false, sort: "matches" }) },
-              { label: "…new roles this week", n: notApplied.filter((c) => c.new_week > 0).length, tone: "bg-sky-600", onClick: () => setF({ ...f, sort: "fresh" }) },
-            ]} />
-          </div>
           <div className="no-bar mt-5 flex gap-1 overflow-x-auto border-b border-slate-200">
             {[["", "All sizes", pre.length], ...["large", "mid", "small"].map((k) => [k, SIZE[k][0], pre.filter((c) => c.size === k).length])].map(([k, l, n]) => (
               <button key={k || "all"} onClick={() => setF({ ...f, size: k })} className={`-mb-px whitespace-nowrap border-b-2 px-3 pb-2.5 text-[14px] font-medium transition ${f.size === k ? "border-slate-900 text-slate-900" : "border-transparent text-slate-500 hover:text-slate-800"}`}>
@@ -399,7 +386,6 @@ export default function Companies({ api, act: act0, opened = {}, go, initialTab,
           </div>
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <SearchBox v={f.q} set={(v) => setF({ ...f, q: v })} ph="Search a company, city or role (e.g. data analyst)" />
-            <Select v={days} set={(v) => setDays(+v)} opts={[[30, "Posted in the last month"], [60, "Last 2 months"]]} />
             <Select v={f.sort} set={(v) => setF({ ...f, sort: v })} opts={[["matches", "Best for you"], ["fresh", "Newest roles"], ["size", "Biggest first"], ["openings", "Most roles"], ["checked", "Recently checked"], ["name", "A–Z"]]} />
           </div>
           <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[13px]">
@@ -469,7 +455,6 @@ export default function Companies({ api, act: act0, opened = {}, go, initialTab,
         <div className="mt-6">
           <div className="flex flex-wrap items-center gap-2">
             <SearchBox v={of.q} set={(v) => setOf({ ...of, q: v })} ph="Search role, company, skill or city" />
-            <Select v={days} set={(v) => setDays(+v)} opts={[[30, "Posted in the last month"], [60, "Last 2 months"]]} />
             <Select v={of.min} set={(v) => setOf({ ...of, min: +v })} opts={[[0, "Any match"], [60, "60%+ match"], [75, "75%+ match"], [90, "90%+ match"]]} />
             <Select v={of.region} set={(v) => setOf({ ...of, region: v })} opts={[["", "Anywhere"], ["remote", "Remote"], ["south", "South India"], ["india", "Rest of India"]]} />
             <Select v={of.kind} set={(v) => setOf({ ...of, kind: v })} opts={[["", "Any type"], ["internship", "Internship"], ["fresher", "Fresher job"], ["job", "Full-time"]]} />

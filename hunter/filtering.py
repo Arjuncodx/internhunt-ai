@@ -188,10 +188,18 @@ COURSE_SOFT = re.compile(
     r"|\bproject[- ]based\s+learning\b|\bassignments?\b|\bdoubt\s+(?:clearing|sessions?)\b|\bplacement\s+assistance\b", re.I)
 
 
+_BLOCKED_RE = (None, None)  # (blocklist it was built from, one compiled regex for every name)
+
+
 def _blocked_company(company):
-    names = [str(n).lower() for n in ((CONFIG.get("paid_course_filter") or {}).get("companies") or [])]
-    c = (company or "").lower()
-    return any(n and re.search(r"(?<![a-z0-9])" + re.escape(n) + r"(?![a-z0-9])", c) for n in names)
+    global _BLOCKED_RE
+    raw = list((CONFIG.get("paid_course_filter") or {}).get("companies") or [])
+    if _BLOCKED_RE[0] != raw:  # built once, rebuilt only if the blocklist changes (was millions of regexes per run)
+        names = {str(n).lower() for n in raw if n}
+        alts = "|".join(re.escape(n) for n in sorted(names, key=len, reverse=True))
+        _BLOCKED_RE = (raw, re.compile(r"(?<![a-z0-9])(?:" + alts + r")(?![a-z0-9])") if alts else None)
+    rx = _BLOCKED_RE[1]
+    return bool(rx and rx.search((company or "").lower()))
 
 
 def course_check(job):

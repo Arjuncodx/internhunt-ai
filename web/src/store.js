@@ -46,10 +46,10 @@ export const marks = {
     if (m[id] && RANK[m[id].what] > RANK[what]) {  // an answer never undoes "applied" / "not interested"
       m[id] = { ...m[id], answered: true };
     } else m[id] = { ...(m[id] || {}), what, code, at: Date.now(), sharedOk: false, ...(what === "answered" ? { answered: true } : {}),
-      ...(job?.company ? { co: job.company, dom: job.domain || "" } : {}), by: who.get() };
+      ...(job?.company ? { co: job.company, dom: job.domain || "", title: job.title || "", url: job.url || "" } : {}), by: who.get() };
     LS.set("is_marks", m);
     dispatchEvent(new Event("is-shared"));  // every page re-checks which companies are taken
-    const co = job?.company ? { co: job.company, dom: job.domain || "" } : {};
+    const co = job?.company ? { co: job.company, dom: job.domain || "", title: job.title || "", url: job.url || "" } : {};
     if (shared.on()) shared.push({ id, code, what, at: m[id].at, by: who.get(), ...co, ...extra }).then((ok) => {
       if (!ok) return;
       const n = marks.all();
@@ -70,7 +70,7 @@ export const marks = {
       }
       if (cur && RANK[cur.what] >= RANK[r.what] && (cur.at || 0) >= (r.at || 0)) { if (!cur.sharedOk && cur.what === r.what && cur.at === r.at) { cur.sharedOk = true; changed = true; } continue; }
       if (cur && cur.what === r.what) { if (!cur.sharedOk) { cur.sharedOk = true; changed = true; } continue; }
-      m[id] = { ...(cur || {}), what: r.what, code: r.code, at: r.at || Date.now(), sharedOk: true, ...(r.co ? { co: r.co, dom: r.dom || "" } : {}), ...(r.by ? { by: r.by } : {}) };
+      m[id] = { ...(cur || {}), what: r.what, code: r.code, at: r.at || Date.now(), sharedOk: true, ...(r.co ? { co: r.co, dom: r.dom || "", title: r.title || "", url: r.url || "" } : {}), ...(r.by ? { by: r.by } : {}) };
       changed = true;
     }
     if (changed) LS.set("is_marks", m);
@@ -169,14 +169,19 @@ ${job.url}` : text, disable_web_page_preview: "true" }),
     return c.recs;
   },
   push: async (rec) => {
-    if (!S?.token) return false;
+    if (!S?.token) { shared.setErr("nokey"); return false; }
     try {
       const iv = crypto.getRandomValues(new Uint8Array(12));
       const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, S.ck, new TextEncoder().encode(JSON.stringify(rec))));
       const r = await shared.gh("/comments", { method: "POST", body: JSON.stringify({ body: `IS1 ${b64e(iv)}.${b64e(ct)}` }) });
+      // 401/403/404: GitHub refuses the sharing key (expired, or not allowed to write issues). Anything else: try later.
+      shared.setErr(r.ok ? "" : [401, 403, 404].includes(r.status) ? "refused" : "offline");
       return r.ok;
-    } catch { return false; }
+    } catch { shared.setErr("offline"); return false; }
   },
+  // why marks are not reaching the others: "" (fine), "nokey", "refused" or "offline". The banner in App.jsx shows it.
+  err: () => (!S ? "nokey" : LS.get("is_share_err", "")),
+  setErr: (e) => { if (LS.get("is_share_err", "") !== e) { LS.set("is_share_err", e); dispatchEvent(new Event("is-share-err")); } },
 };
 
 // ---------------------------------------------------------------- shared profile

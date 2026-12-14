@@ -31,7 +31,8 @@ def expire_old(con):
     The cold-email track is retired: any cold job still open is closed."""
     con.execute("UPDATE jobs SET status='closed' WHERE track='cold' AND status!='closed'")
     n = 0
-    for r in con.execute("SELECT id, posted_at, source FROM jobs WHERE status IN ('new','scored','queued','ready','manual')").fetchall():
+    for r in con.execute("SELECT id, posted_at, source FROM jobs WHERE status IN ('new','scored','queued','ready','manual','approval','needs_info') "
+                         "AND COALESCE(user_status,'') NOT IN ('applied','interview','offer')").fetchall():
         old, why = filtering.too_old(r["posted_at"], r["source"])
         if old and why.startswith("older"):
             con.execute("UPDATE jobs SET status='expired', note=? WHERE id=?", (why, r["id"]))
@@ -837,25 +838,44 @@ def detect_gmail_applications(con):
     - every application-like email in Sent (to a company address, or a personal one with "application" in the
       subject) counts for that company, and the matching job on the Jobs page is marked applied;
     - every "we received your application" email counts for the company it names.
-    The first run looks back 45 days, later runs 3 days. Returns how many new applications were recorded."""
+    The first run looks back 45 days, later runs 3 days. Returns how many new applications were recorded.
+
+    Reads the main account and every inbox in config watch_inboxes (read only: those are never used to send), so
+    an application emailed by any of you counts for everyone."""
+    inboxes = [CONFIG["accounts"][0]] + [w for w in (CONFIG.get("watch_inboxes") or []) if w.get("email") and w.get("env_password") and mailer.password(w)]
+    ours = {i["email"].lower() for i in inboxes}
+    total = 0
+    for n, acc in enumerate(inboxes):
+        try:
+            total += _gmail_applications(con, acc, ours, "" if n == 0 else ":" + acc["email"].lower())
+        except Exception as e:  # one inbox failing (wrong app password) doesn't stop the others
+            log.warning("Gmail application check failed for %s: %s", acc["email"], e)
+    return total
+
+
+def _gmail_applications(con, acc, ours, sfx):
     from . import applied as _applied
-    acc = CONFIG["accounts"][0]
-    first = not meta_get(con, "gmail_apps_v2")  # v2: wider confirmations, a fresh 45-day look
+    first = not meta_get(con, "gmail_apps_v2" + sfx)  # v2: wider confirmations, a fresh 45-day look
     days = 45 if first else 3
-    seen = json.loads(meta_get(con, "gmail_sent_seen") or "[]")
+    seen = json.loads(meta_get(con, "gmail_sent_seen" + sfx) or "[]")
     me = acc["email"].lower()
-    msgs = mailer.sent_messages(acc, days=days, skip=set() if first else set(seen), wants_body=lambda subj, addrs: _applied.external(addrs, me))
+    mine = lambda addrs: [a for a in addrs if a.lower() not in ours]  # emails between the two of you don't count
+    msgs = mailer.sent_messages(acc, days=days, skip=set() if first else set(seen),
+                                wants_body=lambda subj, addrs: _applied.external(mine(addrs), me))
+    for m in msgs:
+        m["to"] = [(nm, a) for nm, a in m["to"] if a.lower() not in ours]
     sent = _applied.from_sent(con, msgs, me)
-    meta_set(con, "gmail_sent_seen", json.dumps(list(dict.fromkeys(seen + [m["key"] for m in msgs]))[-3000:]))
+    meta_set(con, "gmail_sent_seen" + sfx, json.dumps(list(dict.fromkeys(seen + [m["key"] for m in msgs]))[-3000:]))
     confirmed = _applied.from_confirmations(con, mailer.fetch_confirmations(acc, days=days))
+    who = f" ({acc['email']})" if sfx else ""
     for co, role in sent:
-        event(con, "applied", f"You emailed {co}" + (f" about {role}" if role else "") + " (seen in Gmail Sent)")
+        event(con, "applied", f"You emailed {co}" + (f" about {role}" if role else "") + f" (seen in Gmail Sent{who})")
     for co, role in confirmed:
-        event(con, "applied", f"{co} confirmed your application" + (f" for {role}" if role else ""))
-    meta_set(con, "gmail_apps_v2", now_ist().isoformat())
+        event(con, "applied", f"{co} confirmed your application" + (f" for {role}" if role else "") + who)
+    meta_set(con, "gmail_apps_v2" + sfx, now_ist().isoformat())
     con.commit()
     if sent or confirmed:
-        log.info("applications from Gmail: %d sent, %d confirmed", len(sent), len(confirmed))
+        log.info("applications from Gmail%s: %d sent, %d confirmed", who, len(sent), len(confirmed))
     return len(sent) + len(confirmed)
 
 

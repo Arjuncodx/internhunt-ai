@@ -93,7 +93,7 @@ def stipend(pay, text=""):
     elif not m and lpa:
         per_month = int(float(lpa.group(1)) * 100000 / 12)
     elif not m:
-        m = re.search(r"([\d,]{4,})\s*(?:-|–|to)?\s*([\d,]{4,})?\s*(?:/|per)?\s*(month|year|annum)?", label, re.I)
+        m = re.search(r"(\d[\d,]{3,})\s*(?:-|–|to)?\s*(\d[\d,]{3,})?\s*(?:/|per)?\s*(month|year|annum)?", label, re.I)
     if m and m.re is _MONEY:
         low = _rupees(m.group(1), m.group(2))
         unit = (m.group(5) or "").lower()

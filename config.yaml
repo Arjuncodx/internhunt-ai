@@ -40,6 +40,13 @@ accounts:
     warmup_cap: 10               # first 7 days
     per_run_cap: 4               # at most 4 applications per hourly run, spaced 40-110 s apart
 
+# Other inboxes the hourly run READS (never sends from) to spot applications you emailed or that companies
+# confirmed, so they show as Applied for everyone. Fill in the address, then add a Gmail app password for it
+# as the GitHub secret named in env_password. Leave email empty to switch it off.
+watch_inboxes:
+  - email: ""                  # the second person's Gmail address
+    env_password: GMAIL_APP_PASSWORD_2
+
 warmup_days: 7
 alerts_inbox: main               # inbox where LinkedIn / Naukri / Internshala / Wellfound / Unstop job alerts arrive
 followup_after_days: 5
@@ -179,8 +186,10 @@ company_preference:              # startups + AI companies first, big IT service
                  ust global, l&t technology, birlasoft, coforge, sonata, zensar, mastek, syntel, igate]
 
 freshness:
-  max_age_days: 21                # older postings are hidden
-  careers_max_age_days: 120       # openings still listed on a company's own careers page / job board
+  # Jobs, Companies and Startups show only openings posted in the last 30 days (else first seen, when a site
+  # gives no date). Jobs you already applied to stay on the Applied page.
+  max_age_days: 30
+  careers_max_age_days: 30        # openings on a company's own careers page / job board: the same 30 days
   boost_days: 3                   # +5 score if posted within this many days
   unknown_date: keep
 

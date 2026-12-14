@@ -310,3 +310,27 @@ def test_gmail_replies_shortlists_and_newsletters():
     assert got == ["Flam", "Honhr", "Accenture", "Seaport AI"]
     assert con.execute("SELECT user_state FROM startups WHERE key='seaportai.com'").fetchone()[0] == "applied"
     assert applied.co_norm("Seaport AI") == applied.co_norm("SeaportAI Pvt Ltd") == "seaport"
+
+
+# ---------------------------------------------------------------- a second (watch-only) inbox counts for everyone
+def test_gmail_applications_reads_every_inbox(monkeypatch):
+    from hunter import pipeline
+    from hunter import applied as _applied
+    monkeypatch.setitem(pipeline.CONFIG, "watch_inboxes", [{"email": "helper@gmail.com", "env_password": "GMAIL_APP_PASSWORD_2"},
+                                                           {"email": "", "env_password": "X"}])
+    monkeypatch.setattr(pipeline.mailer, "password", lambda acc: "pw")
+    main = pipeline.CONFIG["accounts"][0]["email"]
+    read, recorded = [], []
+
+    def sent(acc, days, skip, wants_body):
+        read.append(acc["email"])
+        # an email to the other person must not count, one to a company must
+        return [{"key": acc["email"] + "1", "subject": "Application", "text": "", "files": [],
+                 "to": [("", main), ("", "helper@gmail.com"), ("HR", "hr@acme.example")]}]
+    monkeypatch.setattr(pipeline.mailer, "sent_messages", sent)
+    monkeypatch.setattr(pipeline.mailer, "fetch_confirmations", lambda acc, days: [])
+    monkeypatch.setattr(_applied, "from_sent", lambda con, msgs, me: recorded.extend(a for m in msgs for _, a in m["to"]) or [("Acme", "")])
+    monkeypatch.setattr(_applied, "from_confirmations", lambda con, msgs: [])
+    assert pipeline.detect_gmail_applications(connect()) == 2
+    assert read == [main, "helper@gmail.com"]           # the empty entry is skipped
+    assert recorded == ["hr@acme.example"] * 2           # your own two addresses never count as applications

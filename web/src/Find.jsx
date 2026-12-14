@@ -21,7 +21,7 @@ const DEFAULTS = { kind: "internship", text: "", city: "any", pay: "any", dur: "
 const PAY = [["any", "Any stipend"], ["paid", "Paid only"], ["5000", "₹5,000+ / month"], ["10000", "₹10,000+ / month"], ["20000", "₹20,000+ / month"]];
 const DUR = [["any", "Any duration"], ["2", "Up to 2 months"], ["3", "Up to 3 months"], ["6", "Up to 6 months"], ["6+", "6 months or more"], ["known", "Duration stated"]];
 const HOW = [["any", "Any way to apply"], ["email", "HR email given"], ["site", "Their website / portal"], ["form", "Google Form / form link"]];
-const AGE = [["any", "Any time"], ["1", "Last 24 hours"], ["3", "Last 3 days"], ["7", "Last 7 days"]];
+const AGE = [["any", "Last 30 days"], ["1", "Last 24 hours"], ["3", "Last 3 days"], ["7", "Last 7 days"]];
 const SORT = [["match", "Best match"], ["new", "Newest first"], ["pay", "Highest stipend"], ["short", "Shortest duration"]];
 
 function Sel({ value, set, opts, label }) {

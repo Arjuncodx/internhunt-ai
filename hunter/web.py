@@ -379,7 +379,10 @@ def jobs(min_score: int = 0, include_hidden: bool = False):
         ok = company_check.shown(con)
     finally:
         con.close()
-    rows = [_job_out(r) for r in rows if (r["score"] or 0) >= min_score and company_check.key(r["company"]) in ok]
+    # only openings from the last freshness.max_age_days (30): posted date, else the day it was found
+    from . import matching
+    fresh = lambda r: r.get("user_status") == "applied" or matching.recent({"posted_at": r.get("posted_at") or r.get("found_at")})
+    rows = [_job_out(r) for r in rows if (r["score"] or 0) >= min_score and company_check.key(r["company"]) in ok and fresh(r)]
     try:  # company already applied to (you or a helper, any way): the website warns before a second application
         from . import applied as _applied
         con = connect()
@@ -448,8 +451,11 @@ def queue(status: str):
     if status not in ("approval", "needs_info", "manual", "ready"):
         raise HTTPException(400, "unknown queue")
     rows = _rows(f"SELECT {COLS} FROM jobs WHERE status=? AND COALESCE(user_status,'') NOT IN ('hidden') ORDER BY score DESC", (status,))
+    from . import matching  # the same 30-day limit as the Jobs page
     out = []
     for r in rows:
+        if r.get("user_status") != "applied" and not matching.recent({"posted_at": r.get("posted_at") or r.get("found_at")}):
+            continue
         r = _job_out(r)
         r["pack"] = _pack(r["id"])
         out.append(r)
@@ -760,6 +766,31 @@ def startups_state(key: str, body: dict = Body(...)):
         raise HTTPException(400, str(e))
     finally:
         con.close()
+
+
+@app.get("/api/applied/all")
+def applied_all():
+    """Every company anyone applied to or emailed, however it was noticed (Gmail, the extension, Jobs / Companies /
+    Startups marks the hourly run stored), newest first: [{company, website, at, how, roles}] for the Applied page."""
+    from . import applied as _applied
+    con = connect()
+    try:
+        done = _applied.by_company(con)
+        names = {r["key"]: (r["name"], r["domain"] or "") for r in con.execute("SELECT key, name, domain FROM companies")}
+        if con.execute("SELECT 1 FROM sqlite_master WHERE name='startups'").fetchone():
+            for r in con.execute("SELECT key, company_key, name, website FROM startups"):
+                for k in (r["key"], r["company_key"]):
+                    if k and k not in names:
+                        names[k] = (r["name"], r["website"] or "")
+    finally:
+        con.close()
+    out = []
+    for key, e in done.items():
+        name, site = names.get(key, ("", ""))
+        if not name and key.startswith("mail:"):
+            name = key[5:]
+        out.append({"key": key, "company": name or key, "website": site, "at": e["at"] or "", "how": e["how"], "roles": e["roles"]})
+    return sorted(out, key=lambda x: x["at"], reverse=True)
 
 
 @app.post("/api/applied")

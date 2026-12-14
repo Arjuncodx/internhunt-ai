@@ -29,6 +29,7 @@ def main(argv):
          "cloud-save": lambda: cloud.save_state(arg or "state.enc"),
          "cloud-push": cloud.push_state,
          "cloud-view": cloud.view,
+         "cloud-open": cloud.open_online,
          "site": lambda: cloud.build_site(arg or "web/dist")}[cmd]()
         return
     if cmd == "web":

@@ -23,6 +23,7 @@ import os
 import sqlite3
 import subprocess
 import tarfile
+import time
 import tempfile
 from pathlib import Path
 
@@ -131,6 +132,27 @@ def push_state():
     print("Uploaded your data and resume (encrypted) to the 'state' branch.")
 
 
+# ---------------------------------------------------------------- online website (start.bat)
+def online_url():
+    """The website GitHub Pages serves for this repo: https://<owner>.github.io/<repo>/"""
+    import re
+    url = subprocess.run(["git", "remote", "get-url", "origin"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+    m = re.search(r"github\.com[/:]([^/]+)/(.+?)(?:\.git)?$", url)
+    return f"https://{m.group(1).lower()}.github.io/{m.group(2)}/" if m else ""
+
+
+def open_online():
+    """start.bat: open the online website. It always has the newest hourly results, and Applied / Not interested
+    are shared with everyone at once (the local copy, cloud-view, can't share them)."""
+    import webbrowser
+    url = online_url()
+    if not url:
+        print("Could not work out the website address from the git remote. Run: start.bat local")
+        return
+    print(f"Opening InternSearch: {url}")
+    webbrowser.open(url)
+
+
 # ---------------------------------------------------------------- local viewer (start.bat)
 def view(port=8001):
     """Open the latest cloud results on this PC at http://127.0.0.1:<port>: download state.enc from the 'state'
@@ -145,20 +167,49 @@ def view(port=8001):
 
     vdir = ROOT / "cloud_view"
     vdir.mkdir(exist_ok=True)
-    git = lambda *a: subprocess.run(["git", *a], cwd=ROOT, check=True, capture_output=True)
-    print("Downloading the latest results from GitHub...")
-    git("fetch", "-q", "origin", "state")
-    (vdir / "state.enc").write_bytes(git("show", "origin/state:state.enc").stdout)
+    genv = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
+    git = lambda *a: subprocess.run(["git", *a], cwd=ROOT, check=True, capture_output=True, env=genv)
+    print("Downloading the latest results from GitHub (about 70 MB, the first time takes longest)...")
+    err = None
+    for attempt in range(3):
+        try:
+            # the state branch is one force-pushed commit: depth 1 fetches only that file
+            git("fetch", "-q", "--depth=1", "origin", "state")
+            (vdir / "state.enc").write_bytes(git("show", "origin/state:state.enc").stdout)
+            err = None
+            break
+        except subprocess.CalledProcessError as e:
+            err = (e.stderr or b"").decode(errors="replace").strip() or str(e)
+            print(f"  download failed (try {attempt + 1} of 3): {err.splitlines()[-1]}")
+    if err:
+        if (vdir / "state.enc").exists() and (vdir / "state.enc").stat().st_size:
+            when = time.strftime("%d %b %H:%M", time.localtime((vdir / "state.enc").stat().st_mtime))
+            print(f"Could not reach GitHub, showing the last downloaded results (from {when}) instead.")
+        else:
+            sys.exit("Could not download results from GitHub. Check your internet connection and try again.")
     url = git("remote", "get-url", "origin").stdout.decode().strip()
     repo = re.sub(r"^.*github\.com[/:]|\.git$", "", url)
     env_ = {**os.environ, "HUNTER_HOME": str(vdir), "HUNTER_DELIVERY": "drafts", "GITHUB_REPOSITORY": repo,
             "HUNTER_NO_SCHEDULE": "1"}
     dist = ROOT / "web" / "dist-static"
-    subprocess.run("npm run build --silent", cwd=ROOT / "web", shell=True, check=True, capture_output=True,
-                   env={**os.environ, "VITE_STATIC": "1"})
+    def step(what, cmd, **kw):
+        r = subprocess.run(cmd, capture_output=True, **kw)
+        if r.returncode:
+            tail = (r.stderr or r.stdout or b"").decode(errors="replace").strip().splitlines()[-15:]
+            sys.exit(f"Could not {what}:\n  " + "\n  ".join(tail))
+
+    # rebuild the website only when its code changed since the last build (saves ~15 s on every start)
+    web = ROOT / "web"
+    built = dist / "index.html"
+    sources = [web / "index.html", web / "package.json", web / "package-lock.json", web / "vite.config.js",
+               *(f for f in (web / "src").rglob("*") if f.is_file())]
+    if not built.exists() or max(f.stat().st_mtime for f in sources if f.exists()) > built.stat().st_mtime:
+        print("Building the website (only after an update)...")
+        step("build the website", "npm run build --silent", cwd=web, shell=True,
+             env={**os.environ, "VITE_STATIC": "1"})
     py = [sys.executable, "-m", "hunter"]
-    subprocess.run(py + ["cloud-load", str(vdir / "state.enc")], cwd=ROOT, env=env_, check=True, capture_output=True)
-    subprocess.run(py + ["site", str(dist)], cwd=ROOT, env=env_, check=True, capture_output=True)
+    step("unpack the downloaded results", py + ["cloud-load", str(vdir / "state.enc")], cwd=ROOT, env=env_)
+    step("prepare the results pages", py + ["site", str(dist)], cwd=ROOT, env=env_)
     handler = partial(http.server.SimpleHTTPRequestHandler, directory=str(dist))
     handler.log_message = lambda *a: None
     with socketserver.TCPServer(("127.0.0.1", port), handler) as srv:
@@ -182,7 +233,7 @@ def extension_zip():
 def _site_urls(client):
     urls = ["/api/overview", "/api/jobs", "/api/applications", "/api/queue/approval", "/api/queue/needs_info",
             "/api/queue/manual", "/api/answers", "/api/sources", "/api/companies", "/api/stats", "/api/blocked?limit=60", "/api/profile",
-            "/api/documents", "/api/search/status", "/api/autofill", "/api/directory", "/api/candidate", "/api/notifications", "/api/startups"]
+            "/api/documents", "/api/search/status", "/api/autofill", "/api/directory", "/api/candidate", "/api/notifications", "/api/startups", "/api/applied/all"]
     out = {}
     for u in urls:
         r = client.get(u)
@@ -196,16 +247,24 @@ def _site_urls(client):
     for key in ("/api/jobs", "/api/applications", "/api/queue/approval", "/api/queue/needs_info", "/api/queue/manual"):
         ids += [j["id"] for j in out.get(key) or []]
     ids += [j["id"] for j in (out.get("/api/overview") or {}).get("top", [])]
+    # the ~1000 detail pages call the endpoint functions directly: same JSON, but the test client spends ~25 ms
+    # per request starting an event loop, which made this the slowest part of start.bat
+    from fastapi import HTTPException
+    from fastapi.encoders import jsonable_encoder
+    from . import web
+
+    def detail(path, fn, arg):
+        try:
+            out[path] = jsonable_encoder(fn(arg))
+        except HTTPException:
+            pass  # 404: left out, as before
+
     # match details for the Companies page (the roles worth opening)
     for o in sorted((out.get("/api/directory") or {}).get("openings", []), key=lambda o: -o["score"])[:400]:
         if o["score"] >= 60:
-            r = client.get(f"/api/openings/{o['id']}")
-            if r.status_code == 200:
-                out[f"/api/openings/{o['id']}"] = r.json()
+            detail(f"/api/openings/{o['id']}", web.opening_api, o["id"])
     for i in list(dict.fromkeys(ids))[:900]:
-        r = client.get(f"/api/jobs/{i}")
-        if r.status_code == 200:
-            out[f"/api/jobs/{i}"] = r.json()
+        detail(f"/api/jobs/{i}", web.job, i)
     return out
 
 

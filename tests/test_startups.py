@@ -133,12 +133,12 @@ def test_fresher_level_strict():
     assert not ok("Data Analyst")  # says nothing about freshers: not shown
 
 
-def test_recent_two_months():
+def test_recent_last_30_days():
     from datetime import datetime, timedelta
     from hunter import matching as m
     d = lambda n: (datetime.now() - timedelta(days=n)).strftime("%Y-%m-%d")
-    assert m.recent({"posted_at": d(10)}) and m.recent({"first_seen": d(59)})
-    assert not m.recent({"posted_at": d(90)}) and not m.recent({})
+    assert m.recent({"posted_at": d(10)}) and m.recent({"first_seen": d(29)})
+    assert not m.recent({"posted_at": d(45)}) and not m.recent({"first_seen": d(59)}) and not m.recent({})
 
 
 def test_in_focus_your_field_only():

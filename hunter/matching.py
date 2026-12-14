@@ -14,6 +14,7 @@ Every number shown on the website comes with the parts and the skills behind it,
 import re
 
 from . import filtering
+from .common import CONFIG
 
 RULES_VERSION = 7  # bump when the scoring rules change: cached scores are recomputed
 
@@ -112,7 +113,7 @@ FRESHER_RX = re.compile(r"\bfreshers?\b|\bnew grad|\b(?:recent|fresh)\s+graduate
 
 JUNIOR_TITLE = re.compile(r"\b(?:intern(?:ship)?s?|trainee|apprentice(?:ship)?|freshers?|graduates?|grad|entry[- ]level|junior|jr\.?|"
                           r"campus|students?|early[- ]career|new[- ]grad|associate|(?:sde|swe|engineer|developer|analyst)[- ]?(?:i|1))\b", re.I)
-MAX_AGE_DAYS = 60   # roles older than this (posted, else first seen) are never shown
+MAX_AGE_DAYS = int((CONFIG.get("freshness") or {}).get("max_age_days", 30))  # older roles (posted, else first seen) never show
 
 
 def fresher_level(job):

@@ -37,6 +37,7 @@ jobs:
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
       GROK_API_KEY: ${{ secrets.GROK_API_KEY }}
       GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+      GMAIL_APP_PASSWORD_2: ${{ secrets.GMAIL_APP_PASSWORD_2 }}
       SYNC_FROM: ${{ secrets.SYNC_FROM }}
       RAPIDAPI_KEY: ${{ secrets.RAPIDAPI_KEY }}
       ADZUNA_APP_ID: ${{ secrets.ADZUNA_APP_ID }}

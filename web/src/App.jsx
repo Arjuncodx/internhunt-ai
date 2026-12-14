@@ -273,11 +273,9 @@ function Home({ jobs, ov, stats, P, act, go, opened, pending }) {
     const start = ev.findIndex((e) => e.text === "Hourly run started");
     return [...new Set(ev.slice(0, start === -1 ? ev.length : start + 1).filter((e) => e.kind === "error").map((e) => e.text))].slice(0, 2);
   })();
-  const seen = stats?.total_seen, removed = stats?.rejected;
-  const srcs = Object.entries(open.reduce((m, r) => ({ ...m, [r.origin]: (m[r.origin] || 0) + 1 }), {})).sort((a, b) => b[1] - a[1]).slice(0, 12);
   return (
     <div className="fade space-y-6">
-      <PageHead title={`Hi ${P.profile.first_name || ""} 👋`} sub="Every hour InternSearch searches job sites, startup pages and “we are hiring” posts, throws out fake / pay-to-join / old ones, and lines up the rest for you. Nothing is sent or submitted without you." />
+      <PageHead title={`Hi ${P.profile.first_name || ""} 👋`} sub="New internships and fresher jobs are added every hour. Fake, pay-to-join and old (over 30 days) ones are removed." />
       {errs.length > 0 && (
         <div className="card border-rose-200 bg-rose-50 p-4">
           <div className="flex items-center gap-2 font-semibold text-rose-800"><AlertTriangle className="h-5 w-5" /> The last search had a problem</div>
@@ -285,25 +283,22 @@ function Home({ jobs, ov, stats, P, act, go, opened, pending }) {
         </div>
       )}
 
-      <section>
-        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-slate-400">How it's going</h2>
-        <div className="flex flex-col gap-2 md:flex-row md:items-stretch">
-          <Flow n={seen ?? "–"} title="1 · Searched" tone="text-slate-800" text={`Listings and posts checked so far from ${(stats?.sources || []).length || "many"} sources. Runs every hour.`} />
-          <ArrowRight className="hidden h-5 w-5 shrink-0 self-center text-slate-300 md:block" />
-          <Flow n={removed ?? "–"} title="2 · Removed" tone="text-rose-600" text="Fake, asks-you-to-pay, courses, old, senior or far-away (on-site outside South India)." />
-          <ArrowRight className="hidden h-5 w-5 shrink-0 self-center text-slate-300 md:block" />
-          <Flow n={open.length} title="3 · For you" tone="text-brand-600" text={`${open.filter((r) => r.kind === "internship").length} internships, ${hr.length} with an HR email to write to.`} onClick={() => go("find")} cta="Pick jobs" />
-          <ArrowRight className="hidden h-5 w-5 shrink-0 self-center text-slate-300 md:block" />
-          <Flow n={todo} title="4 · Your turn" tone="text-amber-600" text={`${emails.length} email${emails.length === 1 ? "" : "s"} to HR ready to send, ${qs.length} question${qs.length === 1 ? "" : "s"}, ${started.length} form${started.length === 1 ? "" : "s"} started.`} onClick={() => go("todo")} cta="Open to-do" />
-          <ArrowRight className="hidden h-5 w-5 shrink-0 self-center text-slate-300 md:block" />
-          <Flow n={applied} title="5 · Applied" tone="text-emerald-600" text="Counted only when the site confirmed it or Gmail shows you sent the email." onClick={() => go("applied")} cta="See replies" />
-        </div>
-        {srcs.length > 0 && (
-          <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
-            <span className="mr-1 font-medium">Open jobs by source:</span>
-            {srcs.map(([name, n]) => <button key={name} onClick={() => go("find")} className="chip bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-brand-300">{name} <b className="tabular-nums">{n}</b></button>)}
-          </div>
-        )}
+      <section className="card p-5">
+        <h2 className="mb-3 text-lg font-semibold">How to use this site</h2>
+        <ol className="space-y-2">
+          {[
+            ["Find a role", `Jobs has ${open.length} internships and fresher jobs from the last 30 days. Startups and Companies list more, straight from company websites.`, "find", "Open Jobs"],
+            ["Check it isn't taken", "Look in Applied first. If the company is there, one of you already applied, so pick another.", "applied", "Open Applied"],
+            ["Apply", "Press Apply to open their form (the Autofill extension fills it), or email the HR address shown.", "todo", todo ? `To do (${todo})` : "Open To do"],
+            ["Press “Mark applied”", "Do this right after you apply. It shows up in Applied for everyone, so nobody applies there twice.", "applied", `Applied (${applied})`],
+          ].map(([t, x, g, cta], i) => (
+            <li key={t} className="flex items-center gap-3 rounded-xl bg-slate-50 px-4 py-3">
+              <div className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-slate-900 text-sm font-bold text-white">{i + 1}</div>
+              <div className="min-w-0 flex-1"><div className="font-medium text-slate-900">{t}</div><div className="text-sm text-slate-500">{x}</div></div>
+              <button className="btn-primary !py-1.5 shrink-0" onClick={() => go(g)}>{cta} <ArrowRight className="h-4 w-4" /></button>
+            </li>
+          ))}
+        </ol>
       </section>
 
       {steps.some((s) => !s.done) && (
@@ -321,7 +316,6 @@ function Home({ jobs, ov, stats, P, act, go, opened, pending }) {
         </div>
       )}
 
-      {pending > 0 && <SyncBar n={pending} />}
 
       {todo > 0 && (
         <section>
@@ -379,14 +373,27 @@ function LearnCard({ learn, act }) {
 }
 
 function SyncBar({ n }) {
-  const on = shared.canWrite();
+  // one clear line on every page: are your Applied clicks reaching the others?
+  const [err, setErr] = useState(shared.err());
+  useEffect(() => { const f = () => setErr(shared.err()); addEventListener("is-share-err", f); return () => removeEventListener("is-share-err", f); }, []);
+  if (!n && !err) return null;
+  if (!n && err === "offline") return null;
+  const broken = err === "refused" || err === "nokey";
+  const what = `${n} of your marks (Applied / Not interested)`;
   return (
-    <div className="card flex flex-wrap items-center gap-3 border-amber-200 bg-amber-50/60 p-4">
-      <Info className="h-5 w-5 shrink-0 text-amber-600" />
-      <div className="min-w-0 flex-1 text-sm text-slate-700">
-        <b>{n} change{n > 1 ? "s" : ""}</b> (applied / not interested / answers) {on
-          ? "saved on this device, being shared with everyone…"
-          : "saved on this device only: sharing with everyone isn't switched on yet. They are shared automatically once it is."}
+    <div className={`mx-auto mb-5 flex max-w-5xl flex-wrap items-start gap-3 rounded-xl border p-4 ${broken ? "border-red-200 bg-red-50" : "border-amber-200 bg-amber-50/70"}`}>
+      <Info className={`mt-0.5 h-5 w-5 shrink-0 ${broken ? "text-red-600" : "text-amber-600"}`} />
+      <div className="min-w-0 flex-1 text-sm leading-relaxed text-slate-700">
+        {err === "refused" ? <>
+          <b className="text-red-700">Applied is NOT reaching the others right now.</b> GitHub refused this website's sharing key.
+          {n ? <> {what} are saved on this device and will upload by themselves once it is fixed.</> : null}
+          <div className="mt-1 text-[13px] text-slate-600">To fix (repo owner, once): make a new GitHub token with <b>Issues: Read and write</b> on this repo, save it as the <b>SYNC_TOKEN</b> secret, then run the hourly workflow once.</div>
+        </> : err === "nokey" ? <>
+          <b className="text-red-700">This copy of the website can't share Applied with the others.</b> {n ? <>{what} are only on this device. </> : null}
+          Open the online website (the GitHub link) to mark jobs, so everyone sees them.
+        </> : <>
+          <b>{what} are waiting to be shared</b> (no internet just now). They upload by themselves.
+        </>}
       </div>
     </div>
   );
@@ -468,31 +475,56 @@ function Todo({ jobs, queues, act, opened }) {
 }
 
 // ================================================================ Applied
-function Applied({ apps, jobs, act, pending }) {
-  if (!apps || !jobs) return <Loading />;
-  const reply = (k) => (!k ? ["Waiting for reply", "text-slate-500"] : k === "bounce" ? ["Email bounced", "text-rose-600"]
+function Applied({ apps, jobs, act }) {
+  // Every company you or the others applied to or emailed, from every page and every computer, in one list.
+  const [all, setAll] = useState(null);
+  const [tick, setTick] = useState(0);
+  useEffect(() => { api.get("/api/applied/all").then(setAll).catch(() => setAll([])); }, []);
+  useEffect(() => { const f = () => setTick((t) => t + 1); addEventListener("is-shared", f); return () => removeEventListener("is-shared", f); }, []);
+  const rows = useMemo(() => {
+    if (!apps || !jobs) return null;
+    const out = [], seen = new Set();
+    const add = (r) => {  // one line per company + role; a company with no role named once
+      const k = `${coName(r.company)}|${(r.title || "").toLowerCase()}`;
+      if (!coName(r.company) || seen.has(k) || (!r.title && [...seen].some((x) => x.startsWith(coName(r.company) + "|")))) return;
+      seen.add(k); out.push(r);
+    };
+    const t = (x) => (x ? new Date(x).getTime() || 0 : 0);
+    for (const a of apps) add({ id: a.id, company: a.company, title: a.title, how: `Emailed ${a.to_addr}`, when: t(a.emailed_at), reply: a.reply_kind });
+    for (const r of jobs) if (stage(r) === "applied") add({ id: r.id, company: r.company, title: r.title, how: marks.by(r.id) ? `${marks.by(r.id)} marked it applied` : "Marked applied", when: t(r.marked_at || marks.all()[r.id]?.at), url: r.url });
+    for (const [id, x] of Object.entries(marks.all())) if (x.what === "applied" && x.co) add({ company: x.co, title: x.title || "", how: x.by ? `${x.by} marked it applied` : "Marked applied", when: t(x.at), url: x.url || "" });
+    for (const [k, x] of Object.entries(startupMarks.latest())) if (["emailed", "applied", "replied"].includes(x.state))
+      add({ company: x.name || k, title: "", how: `${x.by ? `${x.by} ` : ""}${x.state === "emailed" ? "emailed them" : x.state === "replied" ? "got a reply" : "applied"} (Startups page)`, when: t(x.at), url: k.includes(".") ? `https://${k}` : "" });
+    for (const c of all || []) {
+      if (c.roles?.length) for (const r of c.roles) add({ company: c.company, title: r.title, how: r.how, when: t(r.at || c.at), url: r.url || "" });
+      else add({ company: c.company, title: "", how: c.how, when: t(c.at), url: c.website ? `https://${c.website.replace(/^https?:\/\//, "")}` : "" });
+    }
+    return out.sort((x, y) => y.when - x.when);
+  }, [apps, jobs, all, tick]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!rows) return <Loading />;
+  const reply = (k) => (!k ? null : k === "bounce" ? ["Email bounced", "text-rose-600"]
     : k === "rejection" ? ["Not selected", "text-slate-600"] : ["They replied: " + k, "font-semibold text-emerald-700"]);
-  const self = jobs.filter((r) => stage(r) === "applied" && !apps.some((a) => a.id === r.id));
-  const rows = [...apps.map((a) => ({ ...a, how: `Emailed ${a.to_addr}`, when: a.emailed_at })),
-    ...self.map((r) => ({ ...r, how: "Applied on their website", when: r.marked_at || r.packed_at }))];
   return (
     <div className="fade">
-      <PageHead title="Applied" sub="Only real applications: the company's site confirmed your submission, a confirmation email arrived, or Gmail shows you sent the email. Replies in your Gmail are checked every hour." />
-      {pending > 0 && <div className="mb-4"><SyncBar n={pending} /></div>}
+      <PageHead title={`Applied (${rows.length})`} sub="Every company any of you applied to or emailed, from the Jobs, Companies and Startups pages. Check here before applying, so nobody applies to the same place twice." />
       {rows.length ? (
         <div className="card divide-y divide-slate-100 overflow-hidden">
-          {rows.map((r) => {
-            const [label, cls] = reply(r.reply_kind);
-            return (
-              <button key={r.id} onClick={() => act.open(r.id)} className="flex w-full items-center gap-4 px-5 py-4 text-left hover:bg-slate-50">
-                <Logo name={r.company} />
-                <div className="min-w-0 flex-1"><div className="font-semibold text-slate-900">{r.title}</div><div className="text-sm text-slate-500">{r.company} · {r.how}</div></div>
-                <div className="text-right text-sm"><div className={cls}>{label}</div><div className="text-xs text-slate-400">{fmtDate(r.when)}</div></div>
-              </button>
-            );
+          {rows.map((r, i) => {
+            const rp = reply(r.reply);
+            const body = <>
+              <Logo name={r.company} />
+              <div className="min-w-0 flex-1">
+                <div className="font-semibold text-slate-900">{r.company}</div>
+                <div className="text-sm text-slate-500">{r.title ? `${r.title} · ` : ""}{r.how}</div>
+              </div>
+              <div className="text-right text-sm">{rp && <div className={rp[1]}>{rp[0]}</div>}<div className="text-xs text-slate-400">{r.when ? fmtDate(new Date(r.when).toISOString()) : ""}</div></div>
+            </>;
+            return r.id ? <button key={i} onClick={() => act.open(r.id)} className="flex w-full items-center gap-4 px-5 py-4 text-left hover:bg-slate-50">{body}</button>
+              : r.url ? <a key={i} href={r.url} target="_blank" rel="noreferrer" className="flex w-full items-center gap-4 px-5 py-4 hover:bg-slate-50">{body}</a>
+              : <div key={i} className="flex w-full items-center gap-4 px-5 py-4">{body}</div>;
           })}
         </div>
-      ) : <div className="card px-6 py-14 text-center text-slate-500">Nothing yet. Press <b>Apply</b> on a job and submit their form (it shows up here by itself once the site confirms), or send an email to HR from the <b>To do</b> page.</div>}
+      ) : <div className="card px-6 py-14 text-center text-slate-500">Nothing yet. When you apply somewhere, press <b>Mark applied</b> on that job or startup and it shows up here for everyone.</div>}
     </div>
   );
 }
@@ -849,6 +881,17 @@ function matchApplied(it, jobs) {
   return bestS >= 0.5 ? best : null;
 }
 
+// one line at the top of every page: what this page is for and what to do here
+const HINT = {
+  find: "internships and fresher jobs from the last 30 days, best match first. Open one, press Apply, then press Mark applied.",
+  startups: "Indian startups hiring freshers. Email them or open their careers page, then press Applied so the others see it.",
+  companies: "companies with open roles on their own careers pages. Open a role, apply there, then press Mark applied.",
+  todo: "jobs waiting for you: emails to HR ready to send, questions to answer, forms you started.",
+  applied: "everything any of you applied to. Check here before applying so nobody applies twice.",
+  profile: "your details. The Autofill extension uses them to fill application forms.",
+  autofill: "the browser extension that fills application forms for you. Install once.",
+};
+
 export default function App() {
   const [page, setPage] = useState(() => location.hash.slice(1) || "home");
   const [job, setJob] = useState(null);
@@ -901,7 +944,7 @@ export default function App() {
     }).sort((a, b) => (!!a.co_applied) - (!!b.co_applied));
   }, [jobs, coTick]); // eslint-disable-line react-hooks/exhaustive-deps  // a company already applied to goes last
   // changes not yet saved online (no internet, or sharing not switched on)
-  const pending = STATIC ? Object.values(m).filter((x) => !x.sharedOk).length : 0;
+  const pending = STATIC ? Object.values(m).filter((x) => !x.sharedOk).length + startupMarks.unsynced().length : 0;
   // everyone's marks (you, your helpers): fetched every 20 seconds and when you come back to the tab
   useEffect(() => {
     if (!STATIC || !rawJobs || !shared.on()) return;
@@ -1023,6 +1066,8 @@ export default function App() {
         </div>
       </header>
       <main className="min-h-[70vh] px-4 py-6 md:px-6 md:py-8">
+        {STATIC && <SyncBar n={pending} />}
+        {HINT[navPage] && <p className="mx-auto mb-4 max-w-5xl rounded-lg bg-white px-4 py-2.5 text-[13.5px] text-slate-600 ring-1 ring-slate-200"><b className="text-slate-900">{NAV.find((n) => n[0] === navPage)?.[1]}:</b> {HINT[navPage]}</p>}
         {page === "startups" && <Startups api={api} isStatic={STATIC} toast={toast} P={P} />}
         {(page === "companies" || page === "careers") && <Companies api={api} act={act} opened={opened} go={go} isStatic={STATIC} toast={toast} initialTab={page === "careers" ? "careers" : null}
           careers={<CareersBoard jobs={jobsShown} openJob={setJob} api={api} act={act} opened={opened} />} />}
@@ -1030,7 +1075,7 @@ export default function App() {
           {page === "home" && <Home jobs={jobsShown} ov={ov} stats={stats} P={P} act={act} go={go} opened={opened} pending={pending} />}
           {["find", "internships", "jobs", "browse"].includes(page) && <Find jobs={jobsShown} act={act} opened={opened} initialKind={page === "jobs" ? "fresher" : page === "internships" ? "internship" : null} />}
           {page === "todo" && <Todo jobs={jobsShown} queues={queues} act={act} opened={opened} />}
-          {page === "applied" && <Applied apps={apps} jobs={jobsShown} act={act} pending={pending} />}
+          {page === "applied" && <Applied apps={apps} jobs={jobsShown} act={act} />}
           {page === "profile" && <Profile P={P} toast={toast} />}
           {page === "autofill" && <Autofill P={P} />}
         </div>

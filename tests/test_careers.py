@@ -336,12 +336,14 @@ def _job(con, jid, score, status="queued", source="careers:lever", found=None, c
     con.commit()
 
 
-def test_careers_openings_stay_fresh_while_listed():
+def test_only_last_30_days_everywhere():
+    from datetime import timedelta
     from hunter import filtering
-    sixty_days = "2026-10-10T10:00:00+05:30"
-    assert filtering.too_old(sixty_days, "internshala")[0]          # job sites: 21-day limit
-    assert not filtering.too_old(sixty_days, "careers:keka")[0]     # still listed on the company's own board
-    assert filtering.too_old("2026-06-01T10:00:00+05:30", "careers:keka")[0]
+    from hunter.common import now_ist
+    d = lambda n: (now_ist() - timedelta(days=n)).isoformat()
+    for src in ("internshala", "careers:keka"):                    # job sites and companies' own boards alike
+        assert not filtering.too_old(d(20), src)[0]
+        assert filtering.too_old(d(45), src)[0]
 
 
 def test_new_matches_go_to_telegram_once():

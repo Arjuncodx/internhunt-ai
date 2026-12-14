@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Bars, Funnel, Modal, scoreTone, when } from "./ui.jsx";
+import { Modal, scoreTone, when } from "./ui.jsx";
 import { ArrowUpRight, Bookmark, Check, ChevronDown, Copy, ExternalLink, Link2, Mail, MapPin, MessageCircle, Search, X } from "lucide-react";
 import { appliedCos, startupMarks } from "./store.js";
 
@@ -268,8 +268,7 @@ export default function Startups({ api, isStatic, toast, P }) {
   const [d, setD] = useState(null);
   const [prof, setProf] = useState(null);
   const [appliedOpen, setAppliedOpen] = useState(false);
-  const [days, setDays] = useState(() => +(sessionStorage.getItem("is_days") || 30));
-  useEffect(() => sessionStorage.setItem("is_days", days), [days]);
+  const days = 30;  // only roles posted in the last 30 days, everywhere
   const [focus, setFocus] = useState(() => sessionStorage.getItem("is_st_focus") || "ai");
   const [f, setF] = useState(() => { try { return { ...EMPTY, ...JSON.parse(sessionStorage.getItem("is_st_f") || "{}") }; } catch { return EMPTY; } });
   const [sel, setSel] = useState(null);
@@ -341,7 +340,7 @@ export default function Startups({ api, isStatic, toast, P }) {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-[26px] font-semibold tracking-tight text-slate-900">Startups</h1>
-          <p className="mt-1 max-w-2xl text-[14px] text-slate-500">Indian startups whose own websites were read: what they do, where, who to email and what's open. Only ones with real hiring signs are shown: open roles, a careers page or a careers inbox. Roles listed are fresher / intern roles in AI, data and software from the last {days === 30 ? "month" : "2 months"}.</p>
+          <p className="mt-1 max-w-2xl text-[14px] text-slate-500">Indian startups whose own websites were read: what they do, where, who to email and what's open. Only ones with real hiring signs are shown: open roles, a careers page or a careers inbox. Roles listed are fresher / intern roles in AI, data and software from the last 30 days.</p>
         </div>
         {d && (
           <div className="flex gap-6 text-right">
@@ -362,17 +361,6 @@ export default function Startups({ api, isStatic, toast, P }) {
         ))}
       </div>
 
-      {/* charts */}
-      {d && (
-        <div className="mt-5 grid gap-3 md:grid-cols-3">
-          <Bars title={f.state === "south" || f.state === "all" ? "Where (click a state)" : `Districts in ${f.state}`} items={placeBars}
-            active={f.state === "south" || f.state === "all" ? "" : f.district} onPick={pickPlace} max={7}
-            note={f.state !== "south" && f.state !== "all" ? <button className="underline" onClick={() => setF({ ...f, state: "south", district: "" })}>Back to all South India</button> : null} />
-          <Bars title="What they work on (click to switch)" items={focusBars} active={focus === "best" ? "" : focus} onPick={(k) => setFocus(k || "best")} />
-          <Funnel steps={steps} />
-        </div>
-      )}
-
       {/* filters */}
       <div className="mt-5 flex flex-wrap items-center gap-2">
         <div className="relative min-w-[220px] flex-1">
@@ -388,9 +376,6 @@ export default function Startups({ api, isStatic, toast, P }) {
         <select value={f.district} onChange={(e) => setF({ ...f, district: e.target.value })} className="input !w-auto cursor-pointer max-sm:!w-full" disabled={!districts.length}>
           <option value="">All districts</option>
           {districts.map(([k, n]) => <option key={k} value={k}>{k} ({n})</option>)}
-        </select>
-        <select value={days} onChange={(e) => setDays(+e.target.value)} className="input !w-auto cursor-pointer max-sm:!w-full" title="Only fresher / intern roles posted in this time">
-          <option value={30}>Roles from the last month</option><option value={60}>Last 2 months</option>
         </select>
         <select value={f.sort} onChange={(e) => setF({ ...f, sort: e.target.value })} className="input !w-auto cursor-pointer max-sm:!w-full">
           <option value="best">Best bets</option><option value="roles">Most roles for me</option><option value="reach">Chance to hear back</option>

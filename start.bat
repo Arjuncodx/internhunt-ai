@@ -1,9 +1,14 @@
 @echo off
-rem Opens InternSearch on this PC: http://127.0.0.1:8001
-rem The hourly search runs on GitHub (even when this PC is off). This window downloads the latest results and
-rem shows them. Open it again (or refresh after reopening) to get newer results. Close the window to stop.
-rem (The old fully-local mode is still available: python -m hunter web)
+rem Opens InternSearch.
+rem   start.bat        opens the online website (instant; newest hourly results; Applied is shared with everyone)
+rem   start.bat local  builds a copy on this PC at http://127.0.0.1:8001 (works offline, but can't share Applied)
+rem The hourly search runs on GitHub, even when this PC is off.
 cd /d "%~dp0"
+if /i not "%~1"=="local" (
+  python -m hunter cloud-open
+  if not errorlevel 1 exit /b 0
+  echo Could not open the online website, building a local copy instead...
+)
 if not exist web\node_modules (
   pushd web
   call npm install --no-audit --no-fund

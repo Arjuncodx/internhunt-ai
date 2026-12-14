@@ -7,6 +7,7 @@ Companies judged course sellers, certificate-internship providers or staffing ag
 import json
 import re
 from datetime import datetime, timedelta
+from functools import lru_cache
 
 from . import candidate, company_check, filtering, matching, openings
 from .common import now_ist
@@ -80,6 +81,7 @@ def _all_openings(con):
     return list(rows.values())
 
 
+@lru_cache(maxsize=20000)  # the same few thousand locations repeat across ~300k openings
 def in_india(location, strict=False):
     """True for a role located in India. strict (company of unknown country): the location must name India or an
     Indian place; a bare "Remote" doesn't count. Not strict (Indian company): anything not abroad counts."""
@@ -205,7 +207,7 @@ def directory(con):
     names = {r["key"]: r["name"] for r in rows}
     indian_co = {r["key"]: (r["country"] or "").lower() == "india" for r in rows}
     # India only, decided before scoring: roles abroad are never shown, so they are never scored either
-    # fresher / intern roles from the last 2 months only: senior roles, roles asking 1+ years and old postings are
+    # fresher / intern roles from the last 30 days only: senior roles, roles asking 1+ years and old postings are
     # never shown (matching.fresher_level / matching.recent)
     ops = [o for o in _all_openings(con) if o["company_key"] in indian_co
            and in_india(o.get("location"), strict=not indian_co[o["company_key"]])
@@ -230,7 +232,7 @@ def directory(con):
         # India only: roles abroad are dropped; a company of unknown country needs a role that says India
         mine = by_co.get(r["key"], [])
         if not mine and not done.get(r["key"]):
-            continue  # no fresher / intern role from the last 2 months: not shown (unless you applied there)
+            continue  # no fresher / intern role from the last 30 days: not shown (unless you applied there)
         ms = [sc[o["id"]]["score"] for o in mine]
         size, size_why = company_size(facts.get(r["key"]), r["openings"] or 0, (v or {}).get("size") or "")
         companies.append({

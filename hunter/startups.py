@@ -462,7 +462,7 @@ def listing(con):
         if con.execute("SELECT name FROM sqlite_master WHERE name='company_verdicts'").fetchone() else set()
     roles = {}
     try:
-        # fresher / intern roles from the last 2 months only (matching.fresher_level / recent)
+        # fresher / intern roles from the last 30 days only (matching.fresher_level / recent)
         for r in con.execute("""SELECT o.company_key, o.id, o.title, o.location, o.url, o.first_seen, o.posted_at, o.kind,
                                        o.description, COALESCE(m.score, 0) score
                                 FROM openings o LEFT JOIN match_cache m ON m.id = o.id WHERE o.closed_at=''

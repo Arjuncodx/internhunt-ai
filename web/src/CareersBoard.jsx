@@ -49,8 +49,8 @@ const placeOf = (r) => (isRemote(r) ? "remote" : stateOf(r.location) ? "south" :
 const inWhere = (r, w) => w === "all" || (w === "mine" ? r._place !== "india" : r._place === w);
 
 const MATCH = [[0, "Any fit"], [50, "Good fit 50%+"], [70, "Strong fit 70%+"]];
-// nothing older than 2 months is shown: fresher roles fill fast
-const POSTED = [["month", "Last month", 31], ["2m", "Last 2 months", 62], ["week", "This week", 7], ["2d", "Last 2 days", 2]];
+// nothing older than 30 days is shown: fresher roles fill fast
+const POSTED = [["month", "Last 30 days", 30], ["week", "This week", 7], ["2d", "Last 2 days", 2]];
 const COTYPE = { startup: "Startup", ai_company: "AI company", product_midsize: "Mid-size product", big_tech: "Big tech",
   big_it_services: "IT services", conglomerate: "Large group", other: "Other" };
 const EMPTY = { text: "", where: "mine", cities: [], kinds: [], match: 50, posted: "month", boards: [], types: [] };
