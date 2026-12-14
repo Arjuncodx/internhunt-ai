@@ -479,7 +479,11 @@ function Applied({ apps, jobs, act }) {
   // Every company you or the others applied to or emailed, from every page and every computer, in one list.
   const [all, setAll] = useState(null);
   const [tick, setTick] = useState(0);
-  useEffect(() => { api.get("/api/applied/all").then(setAll).catch(() => setAll([])); }, []);
+  const [sts, setSts] = useState([]);
+  useEffect(() => {
+    api.get("/api/applied/all").then(setAll).catch(() => setAll([]));
+    api.get("/api/startups").then((d) => setSts(d?.startups || [])).catch(() => {});
+  }, []);
   useEffect(() => { const f = () => setTick((t) => t + 1); addEventListener("is-shared", f); return () => removeEventListener("is-shared", f); }, []);
   const rows = useMemo(() => {
     if (!apps || !jobs) return null;
@@ -493,14 +497,24 @@ function Applied({ apps, jobs, act }) {
     for (const a of apps) add({ id: a.id, company: a.company, title: a.title, how: `Emailed ${a.to_addr}`, when: t(a.emailed_at), reply: a.reply_kind });
     for (const r of jobs) if (stage(r) === "applied") add({ id: r.id, company: r.company, title: r.title, how: marks.by(r.id) ? `${marks.by(r.id)} marked it applied` : "Marked applied", when: t(r.marked_at || marks.all()[r.id]?.at), url: r.url });
     for (const [id, x] of Object.entries(marks.all())) if (x.what === "applied" && x.co) add({ company: x.co, title: x.title || "", how: x.by ? `${x.by} marked it applied` : "Marked applied", when: t(x.at), url: x.url || "" });
-    for (const [k, x] of Object.entries(startupMarks.latest())) if (["emailed", "applied", "replied"].includes(x.state))
+    // startups: the same rule as the Startups page (your marks on any computer, or what the hourly run recorded)
+    const sm = startupMarks.latest(), TK = ["emailed", "applied", "replied"], verb = (st) => (st === "emailed" ? "emailed them" : st === "replied" ? "got a reply" : "applied");
+    for (const s of sts) {
+      const x = sm[s.key], st = x && x.at > (Date.parse(s.user_at || "") || 0) ? x.state : s.user_state;
+      if (!TK.includes(st) && !s.applied) continue;
+      const by = x && TK.includes(x.state) ? x.by : s.user_by || "";
+      add({ company: s.name || s.key, title: "", how: `${by ? `${by} ` : ""}${TK.includes(st) ? verb(st) : (s.applied?.how || "applied")} (Startups page)`,
+        when: t((x && TK.includes(x.state) && x.at) || s.user_at || s.applied?.at), url: s.website || (s.key.includes(".") ? `https://${s.key}` : "") });
+    }
+    const stKeys = new Set(sts.map((s) => s.key));  // marks for startups not in today's data (still listed)
+    for (const [k, x] of Object.entries(startupMarks.latest())) if (!stKeys.has(k) && ["emailed", "applied", "replied"].includes(x.state))
       add({ company: x.name || k, title: "", how: `${x.by ? `${x.by} ` : ""}${x.state === "emailed" ? "emailed them" : x.state === "replied" ? "got a reply" : "applied"} (Startups page)`, when: t(x.at), url: k.includes(".") ? `https://${k}` : "" });
     for (const c of all || []) {
       if (c.roles?.length) for (const r of c.roles) add({ company: c.company, title: r.title, how: r.how, when: t(r.at || c.at), url: r.url || "" });
       else add({ company: c.company, title: "", how: c.how, when: t(c.at), url: c.website ? `https://${c.website.replace(/^https?:\/\//, "")}` : "" });
     }
     return out.sort((x, y) => y.when - x.when);
-  }, [apps, jobs, all, tick]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [apps, jobs, all, sts, tick]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!rows) return <Loading />;
   const reply = (k) => (!k ? null : k === "bounce" ? ["Email bounced", "text-rose-600"]
     : k === "rejection" ? ["Not selected", "text-slate-600"] : ["They replied: " + k, "font-semibold text-emerald-700"]);
@@ -906,6 +920,7 @@ export default function App() {
   const toast = useCallback((m) => setToast({ text: m, t: Date.now() }), []);
   const reload = useCallback(() => setTick((t) => t + 1), []);
   const go = (p) => { setPage(p); location.hash = p; window.scrollTo(0, 0); };
+  useEffect(() => { const f = () => { const p = location.hash.slice(1); if (p) { setPage(p); window.scrollTo(0, 0); } }; addEventListener("hashchange", f); return () => removeEventListener("hashchange", f); }, []);
   const closeJob = useCallback(() => setJob(null), []);
   const P = useProfile();
   const Pref = useRef(P);

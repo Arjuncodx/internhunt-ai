@@ -267,7 +267,6 @@ const EMPTY = { q: "", state: "south", district: "", email: false, hiring: false
 export default function Startups({ api, isStatic, toast, P }) {
   const [d, setD] = useState(null);
   const [prof, setProf] = useState(null);
-  const [appliedOpen, setAppliedOpen] = useState(false);
   const days = 30;  // only roles posted in the last 30 days, everywhere
   const [focus, setFocus] = useState(() => sessionStorage.getItem("is_st_focus") || "ai");
   const [f, setF] = useState(() => { try { return { ...EMPTY, ...JSON.parse(sessionStorage.getItem("is_st_f") || "{}") }; } catch { return EMPTY; } });
@@ -390,17 +389,12 @@ export default function Startups({ api, isStatic, toast, P }) {
       </div>
 
       {!d && <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="h-48 animate-pulse rounded-xl bg-white" />)}</div>}
-      {d && appliedList.length > 0 && (
-        <details className="group mt-4 rounded-xl border border-emerald-200 bg-emerald-50/40" open={appliedOpen} onToggle={(e) => setAppliedOpen(e.currentTarget.open)}>
-          <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-[14px] font-medium text-emerald-900">
-            <Check className="h-4 w-4" /> Applied or emailed: {appliedList.length} startup{appliedList.length > 1 ? "s" : ""}
-            <span className="font-normal text-emerald-800/70">(kept out of the list below, so only new ones show there)</span>
-            <ChevronDown className="ml-auto h-4 w-4 transition group-open:rotate-180" />
-          </summary>
-          <div className="grid gap-3 px-4 pb-4 sm:grid-cols-2 lg:grid-cols-3">
-            {appliedList.map((s) => <Card key={s.key} s={s} onOpen={() => setSel(s.key)} />)}
-          </div>
-        </details>
+      {d && appliedList.length > 0 && (  // applied / emailed startups live on the Applied page, not here
+        <a href="#applied" onClick={() => setTimeout(() => dispatchEvent(new HashChangeEvent("hashchange")), 0)}
+          className="mt-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/50 px-4 py-3 text-[14px] font-medium text-emerald-900 hover:bg-emerald-50">
+          <Check className="h-4 w-4" /> {appliedList.length} startup{appliedList.length > 1 ? "s" : ""} you applied to or emailed are on the Applied page
+          <span className="ml-auto underline">Open Applied</span>
+        </a>
       )}
       {d && (list.length ? (
         <>
