@@ -63,7 +63,9 @@ function Unlock({ onOpen }) {
         <label className="mt-3 flex items-center gap-2 text-sm text-slate-600">
           <input type="checkbox" className="check" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> Remember on this device
         </label>
-        <button className="btn-primary mt-4 w-full" disabled={busy || !env || !pw}>{busy ? "Opening…" : "Open"}</button>
+        <button className="btn-primary mt-4 w-full" disabled={busy || !env || !pw}>
+          {busy ? "Opening…" : !env && !err ? "Loading your jobs…" : "Open"}
+        </button>
         {err && <div className="mt-3 text-sm text-rose-600">{err}</div>}
       </form>
     </div>
