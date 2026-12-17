@@ -70,7 +70,9 @@ Thousands of companies are covered over a few days.
 - **Every Indian (.in) careers page in Common Crawl** (`hunter/sources/cc_table.py`): Common Crawl's parquet URL
   index on data.commoncrawl.org (sturdier than the often-overloaded index API). Only the 2-3 files holding India's
   addresses are opened, and only the needed columns. One snapshot gave ~6,900 .in / .co.in sites with a /careers,
-  /jobs, /join-us ... page (5,300 new); 12 snapshots are read, one or two per run. Colleges, schools, government,
+  /jobs, /join-us, /internships ... page, also under /en/, /about-us/, /company/ (5,300 new); 20 snapshots are
+  read, two per run. The file server throttles bursts: files are asked for four at a time, retried after a pause,
+  and a half-read snapshot carries on next run. Colleges, schools, government,
   hospitals, coaching, training, placement and job-portal sites are left out; the company check blocks any course
   seller before an opening is shown. The same files give Keka, Zoho Recruit, Freshteam and Kula boards.
 - **City-by-city web searches** on the job-board hosts and on startup careers pages (Chennai, Coimbatore, Madurai,
@@ -83,8 +85,10 @@ Thousands of companies are covered over a few days.
   JavaScript), Getro / Consider VC job boards (robots.txt / session only), data.gov.in (robots.txt), WE Hub (site
   looks compromised).
 - **Budget**: "in your roles" now counts only roles you can take (India, or remote at a company hiring in India); a
-  company with roles only abroad is checked once a month instead of every 8 hours. Each run checks up to 2,600
-  companies in 13 minutes, a third of them websites whose careers page isn't known yet, companies hiring now first.
+  company with roles only abroad is checked once a month instead of every 8 hours. Each run checks up to 6,000
+  companies in 12 minutes (2,600 took ~6; 5,800 took ~14), a third of them websites whose careers page isn't known yet, companies hiring now first.
+- **Dropped**: the old Common Crawl search-API reader (`skip_company_sources: [commoncrawl]`): 7 minutes a run
+  for no new boards, and its boards were mostly foreign; that time goes to checking companies.
 - **New companies first**: Find jobs, Careers pages, Companies and Startups show a **New** badge and list companies
   whose first role for you appeared in the last 3 days first.
 

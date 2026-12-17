@@ -546,7 +546,10 @@ def refresh(con, force=False, minutes=None):
     every = float(CFG.get("discovery_every_days", 7)) * 86400
     deadline = time.time() + 60 * (minutes or float(CFG.get("discovery_minutes", 6)))
     added = {}
+    skip = set(CFG.get("skip_company_sources") or [])
     for name, fn in COLLECTORS.items():
+        if name in skip:
+            continue
         last = meta_get(con, f"discovered:{name}")
         if not force and name != "own_lists" and last and time.time() - float(last) < every:
             continue

@@ -331,14 +331,14 @@ career_pages: []
 # companies. Companies come from companies.yaml, YC (India), Wikidata (Indian IT companies), GitHub startup lists
 # and job boards found in the Common Crawl index (see docs/SOURCES.md). robots.txt is always obeyed; no login.
 careers_crawl:
-  max_companies_per_run: 2600     # companies checked per hourly run (the rest wait their turn)
-  minutes_per_run: 13             # stop starting new checks after this
+  max_companies_per_run: 6000     # companies checked per hourly run (the rest wait their turn; 2600 took ~6 min)
+  minutes_per_run: 12             # stop starting new checks after this
   new_site_share: 0.35            # part of each run kept for websites whose careers page isn't known yet
   hiring_now_minutes: 2           # companies job sites showed hiring freshers: matched / looked up first (hiring_now.py)
   workers: 32                     # sites read in parallel (each site still gets one request at a time)
   seconds_between_requests_per_site: 2.0
   seconds_between_requests_per_api: 0.5   # job-board APIs (Lever, Greenhouse, Keka...) that serve many companies
-  max_new_sites_per_run: 900      # websites whose careers page is looked for per run (South India first)
+  max_new_sites_per_run: 1800     # websites whose careers page is looked for per run (South India first)
   max_pages_per_new_site: 8       # pages tried when looking for a careers page
   details_per_page: 10            # new openings in your roles opened per company for description/location/date
   hours_if_relevant: 8            # re-check soon when a company has openings in your roles
@@ -347,8 +347,9 @@ careers_crawl:
   hours_if_empty: 72
   max_fails: 6                    # unreadable this many times in a row -> stop checking
   discovery_every_days: 7         # re-read the company lists weekly
-  discovery_minutes: 8
-  cc_table_snapshots: 12          # Common Crawl snapshots whose .in careers pages / Indian job boards are read (cc_table.py)
+  discovery_minutes: 6              # two Common Crawl snapshots (~3 min each)
+  cc_table_snapshots: 20          # Common Crawl snapshots whose .in careers pages / Indian job boards are read (cc_table.py)
+  skip_company_sources: [commoncrawl]   # its slow search API found no new boards (cc_table reads the same index faster)
   commoncrawl_collections: 12     # Common Crawl snapshots read, newest first (each found different companies;
                                   # read a little each run, remembered, so later runs carry on)
   commoncrawl_pages_per_target: 10
@@ -410,7 +411,7 @@ careers_crawl:
 
 source_minutes:                   # sources run side by side; one that takes longer is skipped for that run
   default: 12
-  careers: 26                     # company-list refresh (<= 8 min) + hiring now (<= 2 min) + careers crawl (<= 13 min)
+  careers: 26                     # company-list refresh (<= 6 min) + hiring now (<= 2 min) + careers crawl (<= 12 min)
 
 # Course sellers, training institutes and certificate mills that post "internships" (usually to sell a course or
 # charge for the certificate later). Company names below are always dropped; names with words like Training,

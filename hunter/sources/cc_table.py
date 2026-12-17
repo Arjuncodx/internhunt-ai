@@ -29,7 +29,11 @@ from .discover_companies import API_UA, add_board, add_company, domain_of
 CFG = CONFIG.get("careers_crawl") or {}
 BASE = "https://data.commoncrawl.org/"
 
-CAREERS_PATH = r"^/(careers?|jobs|job-openings|current-openings|openings|join-?us|join-?our-?team|work-?with-?us|hiring|vacanc(y|ies))(\.html?|\.php|\.aspx?)?/?$"
+# the careers page itself, also under /en/, /about(-us)/, /company/ ... ("/about-us/careers.html")
+CAREERS_PATH = (r"^/((en|en-in|about|about-?us|company|corporate|pages?|info)/)?"
+                r"(careers?|jobs|job-openings|current-openings|openings|open-positions|join-?us|join-?our-?team|"
+                r"work-?with-?us|hiring|we-?are-?hiring|vacanc(y|ies)|internships?|life-?at-?[a-z0-9-]+)"
+                r"(\.html?|\.php|\.aspx?)?/?$")
 # not employers for you: colleges, schools, government, hospitals, coaching / training / placement sites
 NOT_EMPLOYER = re.compile(r"\.(ac|edu|gov|nic|res|mil|org)\.in$|school|college|academy|academi|institute|university|"
                           r"vidya|vidyalaya|coaching|tutorial|tuition|classes|training|placement|hospital|clinic|"
@@ -57,13 +61,16 @@ def crawls(n):
 
 
 def _ranges(con, crawl):
-    """[(file, first key, last key)] for every parquet file of a snapshot (row-group statistics only). Cached."""
+    """[(file, first key, last key)] for every parquet file of a snapshot (row-group statistics only). Cached.
+    Common Crawl's file server throttles bursts (503 "slow down"): few at a time, failed files retried after a
+    pause, and what answered is kept (meta cct_part:<crawl>) so a later run asks only for the rest."""
     cached = meta_get(con, f"cct_ranges:{crawl}")
     if cached:
         return json.loads(cached)
     r = requests.get(f"{BASE}crawl-data/{crawl}/cc-index-table.paths.gz", headers=API_UA, timeout=120)
     r.raise_for_status()
     paths = [p for p in gzip.decompress(r.content).decode().split() if "subset=warc" in p]
+    got = {x[0]: x for x in json.loads(meta_get(con, f"cct_part:{crawl}") or "[]")}
 
     def one(p):
         d = _duck()
@@ -71,16 +78,27 @@ def _ranges(con, crawl):
             mn, mx = d.execute("SELECT min(stats_min_value), max(stats_max_value) FROM parquet_metadata(?) "
                                "WHERE path_in_schema='url_surtkey'", [BASE + p]).fetchone()
             return [p, mn or "", mx or ""]
-        except Exception as e:
-            log.info("cc table: metadata of %s failed: %s", p[-40:], e)
+        except Exception:
             return None
         finally:
             d.close()
-    with ThreadPoolExecutor(max_workers=8) as pool:
-        out = [x for x in pool.map(one, paths) if x]
-    if len(out) < len(paths) * 0.95:
-        raise RuntimeError(f"only {len(out)} of {len(paths)} index files answered")
+    for attempt in range(int(CFG.get("cc_table_retries", 3))):
+        todo = [p for p in paths if p not in got]
+        if not todo:
+            break
+        if attempt:
+            time.sleep(20 * attempt)  # let the server cool down
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            for x in pool.map(one, todo):
+                if x:
+                    got[x[0]] = x
+    out = [got[p] for p in paths if p in got]
+    if len(out) < len(paths):
+        meta_set(con, f"cct_part:{crawl}", json.dumps(out))
+        con.commit()
+        raise RuntimeError(f"only {len(out)} of {len(paths)} index files answered (the rest next run)")
     meta_set(con, f"cct_ranges:{crawl}", json.dumps(out))
+    meta_set(con, f"cct_part:{crawl}", "")
     con.commit()
     return out
 

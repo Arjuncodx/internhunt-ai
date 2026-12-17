@@ -720,6 +720,52 @@ def test_common_crawl_table_keeps_employers_only():
     assert [f.rsplit("/", 1)[-1] for f in cc_table.files_for(ranges, "com,keka,")] == ["a"]
 
 
+def test_common_crawl_careers_paths_and_resumed_index(monkeypatch):
+    """Careers pages under /about-us/ or /en/ count; a throttled index read keeps what answered and resumes."""
+    import gzip, re
+    from hunter.sources import cc_table
+    rx = re.compile(cc_table.CAREERS_PATH)
+    for path in ("/careers", "/about-us/careers.html", "/en/jobs/", "/internships", "/company/join-us"):
+        assert rx.match(path), path
+    for path in ("/careers/ml-engineer-123", "/blog/careers-tips", "/products"):
+        assert not rx.match(path), path
+    con = fresh_db()
+    paths = [f"cc-index/x/subset=warc/part-{i}.parquet" for i in range(4)]
+
+    class R:
+        status_code, content = 200, gzip.compress("\n".join(paths).encode())
+
+        def raise_for_status(self):
+            pass
+    monkeypatch.setattr(cc_table.requests, "get", lambda *a, **k: R())
+    answered = {"part-0", "part-1"}
+
+    class Duck:
+        def execute(self, sql, args):
+            name = args[0].rsplit("/", 1)[-1].split(".")[0]
+            if name not in answered:
+                raise IOError("503 slow down")
+            self.row = (f"in,{name})", f"in,{name})~")
+            return self
+
+        def fetchone(self):
+            return self.row
+
+        def close(self):
+            pass
+    monkeypatch.setattr(cc_table, "_duck", Duck)
+    monkeypatch.setattr(cc_table.time, "sleep", lambda s: None)
+    try:
+        cc_table._ranges(con, "CC-X")
+        assert False, "should fail while files are missing"
+    except RuntimeError:
+        pass
+    assert len(__import__("json").loads(cc_table.meta_get(con, "cct_part:CC-X"))) == 2  # kept for next run
+    answered.update({"part-2", "part-3"})
+    assert len(cc_table._ranges(con, "CC-X")) == 4
+    assert cc_table.meta_get(con, "cct_ranges:CC-X") and not cc_table.meta_get(con, "cct_part:CC-X")
+
+
 def test_web_search_keeps_company_careers_pages(monkeypatch):
     from hunter.sources import posts
     con = fresh_db()
