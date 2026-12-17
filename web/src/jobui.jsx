@@ -1,5 +1,6 @@
 import { CalendarClock, CheckCircle2, Clock, ExternalLink, EyeOff, FileText, Hourglass, Mail, MapPin, MessageSquare, Send, Wallet, Zap } from "lucide-react";
 import { extVersion } from "./store.js";
+import { NewTag } from "./ui.jsx";
 
 // ================================================================ pieces every job list uses
 const STATIC = import.meta.env.VITE_STATIC === "1";
@@ -135,6 +136,7 @@ export function JobRow({ r, act, opened }) {
             <div className="truncate text-[15.5px] font-semibold text-slate-900 group-hover:text-brand-700">{r.title}</div>
             <div className="flex flex-wrap items-center gap-x-2 text-sm text-slate-500">
               <span className="truncate">{r.company}</span>
+              <NewTag show={r.new_co} />
               <span className={`chip ${kc}`}>{kl}</span>
               <span className="text-xs text-slate-400">via {r.origin}</span>
             </div>

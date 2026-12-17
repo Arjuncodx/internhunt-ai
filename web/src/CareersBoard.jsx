@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowUpRight, Building2, Check, ChevronDown, Clock, IndianRupee, MapPin, Search, ShieldCheck, Undo2, X } from "lucide-react";
 import { daysOld } from "./jobui.jsx";
+import { NewTag, newFirst } from "./ui.jsx";
 
 const KIND = { internship: "Internship", fresher: "Fresher role", job: "Full-time job" };
 const when = (r) => new Date(r.posted_at || r.found_at || Date.now());
@@ -103,7 +104,7 @@ function Row({ r, active, onPick, onApply }) {
           <div className="min-w-0 flex-1 truncate text-[15px] font-semibold text-slate-900">{r.title}</div>
           <Score r={r} />
         </div>
-        <div className="mt-0.5 truncate text-[13.5px] text-slate-600">{r.company} <span className="text-slate-300">·</span> {placeText(r)}</div>
+        <div className="mt-0.5 truncate text-[13.5px] text-slate-600">{r.company} <NewTag show={r.new_co} /> <span className="text-slate-300">·</span> {placeText(r)}</div>
         <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-slate-500">
           <span className="font-medium text-slate-700">{KIND[r.kind] || "Job"}</span>
           {payText(r.pay) && <span className="inline-flex items-center gap-0.5"><IndianRupee className="h-3 w-3" />{payText(r.pay).replace(/^₹\s?/, "")}</span>}
@@ -231,7 +232,8 @@ export default function CareersBoard({ jobs, openJob, api, act, opened = {} }) {
   const list = useMemo(() => {
     const l = all.filter((r) => pass(r));
     const by = sort === "new" ? (a, b) => when(b) - when(a) : (a, b) => (b.score ?? 0) - (a.score ?? 0) || when(b) - when(a);
-    return l.sort((a, b) => (!!a.co_applied) - (!!b.co_applied) || by(a, b));  // company already applied to: last
+    const cmp = sort === "new" ? by : newFirst(by);  // new companies first
+    return l.sort((a, b) => (!!a.co_applied) - (!!b.co_applied) || cmp(a, b));  // company already applied to: last
   }, [all, f, sort]);  // eslint-disable-line react-hooks/exhaustive-deps
   const fresh = list.filter((r) => !opened[r.id]);
   const waiting = list.filter((r) => opened[r.id]);

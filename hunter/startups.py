@@ -40,6 +40,8 @@ CREATE INDEX IF NOT EXISTS startups_status ON startups(status, next_read);"""
 STARTUP_ORIGINS = ("github_list", "technopark", "infopark", "ulcyberpark", "yc", "companies.yaml", "config.yaml",
                    "commoncrawl:keka", "commoncrawl:zoho", "commoncrawl:zohocom", "commoncrawl:freshteam")
 STARTUP_ORIGIN_PREFIX = "startup:"   # sources added for this page (startup_sources.py) use origin "startup:<name>"
+# also read: small Indian (.in) companies with a careers page (cc_table.py, origin cc:in) and companies job sites
+# showed hiring freshers (hiring_now.py, origin hiring:<site>)
 
 
 def setup(con):
@@ -351,7 +353,7 @@ def seed(con):
     origins = ",".join("?" * len(STARTUP_ORIGINS))
     rows = con.execute(f"""SELECT key, name, website, domain, city, country, origin FROM companies
                            WHERE status != 'merged' AND COALESCE(website,'') != ''
-                           AND (origin IN ({origins}) OR origin LIKE ?)
+                           AND (origin IN ({origins}) OR origin LIKE ? OR origin IN ('cc:in') OR origin LIKE 'hiring:%')
                            AND (country='India' OR origin LIKE ? OR origin IN ('technopark','infopark','ulcyberpark',
                                 'commoncrawl:keka','commoncrawl:zoho','commoncrawl:zohocom','commoncrawl:freshteam'))""",
                        (*STARTUP_ORIGINS, STARTUP_ORIGIN_PREFIX + "%", STARTUP_ORIGIN_PREFIX + "%")).fetchall()
@@ -379,10 +381,12 @@ def seed(con):
 def due(con, limit):
     """Startups to read now: never read first (South India first, Tamil Nadu before all), then the oldest."""
     now = now_ist().isoformat()
+    week = (now_ist() - timedelta(days=7)).isoformat()  # companies job sites showed hiring this week: first
     return [dict(r) for r in con.execute("""SELECT * FROM startups WHERE status NOT IN ('blocked','not_india')
               AND (status='new' OR next_read <= ?)
-              ORDER BY status!='new', state!='Tamil Nadu', state NOT IN ('Kerala','Karnataka','Telangana','Andhra Pradesh','Puducherry'),
-                       state='', read_at LIMIT ?""", (now, limit))]
+              ORDER BY status!='new', (key IN (SELECT domain FROM companies WHERE COALESCE(hiring_at,'') >= ?)) DESC,
+                       state!='Tamil Nadu', state NOT IN ('Kerala','Karnataka','Telangana','Andhra Pradesh','Puducherry'),
+                       state='', read_at LIMIT ?""", (now, week, limit))]
 
 
 def run(limit=400, workers=12, minutes=None):
@@ -488,6 +492,7 @@ def listing(con):
         for m in con.execute("SELECT * FROM startup_meta"):
             meta[m["domain"]] = dict(m)
     out = []
+    days3 = (now_ist() - timedelta(days=3)).isoformat()
     for r in con.execute("SELECT * FROM startups WHERE status='ok'"):
         s = dict(r)
         if company_check.key(s["name"] or "") in bad or filtering.STAFFING_BRANDS.search(s["name"] or "") \
@@ -525,6 +530,8 @@ def listing(con):
         s["genuine"] = bool(s["roles_count"] or s["careers_url"] or s["hiring_signal"]
                             or any(e.get("kind") == "careers" for e in s["emails"]))
         s["applied"] = done.get(s["company_key"]) or done.get(s["key"])
+        # new: a role for you first seen on its careers page in the last 3 days
+        s["new_co"] = any((x.get("first_seen") or "") >= days3 for x in rs)
         out.append(s)
     return {"startups": out, "generated_at": now_ist().isoformat(),
             "counts": {r["status"]: r["n"] for r in con.execute("SELECT status, COUNT(*) n FROM startups GROUP BY status")}}

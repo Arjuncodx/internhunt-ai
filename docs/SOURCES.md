@@ -58,6 +58,36 @@ Thousands of companies are covered over a few days.
 - User-Agent: `InternSearchBot/1.0; personal job search; respects robots.txt`.
 - One broken site never stops a run.
 
+## Deeper company search (17 Dec 2026)
+
+- **Hiring right now** (`hunter/sources/hiring_now.py`, every run): every company that LinkedIn, Internshala, Naukri,
+  Indeed, Unstop, Telegram or Google Jobs showed with a genuine opening in the last 30 days (only postings that passed
+  every filter: no course sellers, no pay-to-intern, fresher level, South India or remote) is checked first: its own
+  careers page often has more roles than the one posting. A known company is matched by website or name; a new one
+  is added from the posting's website or HR email domain, else its site is looked up (`<name>.com / .in / .co.in /
+  .ai / .io / .tech`, kept only when the site's own title names the company; 40 lookups per run, each name tried once
+  a month).
+- **Every Indian (.in) careers page in Common Crawl** (`hunter/sources/cc_table.py`): Common Crawl's parquet URL
+  index on data.commoncrawl.org (sturdier than the often-overloaded index API). Only the 2-3 files holding India's
+  addresses are opened, and only the needed columns. One snapshot gave ~6,900 .in / .co.in sites with a /careers,
+  /jobs, /join-us ... page (5,300 new); 12 snapshots are read, one or two per run. Colleges, schools, government,
+  hospitals, coaching, training, placement and job-portal sites are left out; the company check blocks any course
+  seller before an opening is shown. The same files give Keka, Zoho Recruit, Freshteam and Kula boards.
+- **City-by-city web searches** on the job-board hosts and on startup careers pages (Chennai, Coimbatore, Madurai,
+  Trichy, Salem, Erode, Kochi, Trivandrum, Kozhikode, Thrissur, Bengaluru, Mysuru, Mangaluru, Hyderabad, Vizag,
+  Vijayawada); a result that is a company's own careers page is watched directly.
+- **Incubators and funds**: IIT Madras Incubation Cell (its portfolio JSON, ~425 startups), VIT TBI, CIE IIIT
+  Hyderabad, Villgro, Nativelead, India Quotient, Elevation Capital, and the per-company pages of Kalaari, Stellaris,
+  3one4, Inflexor and Blume (read a few at a time, resumable).
+  Checked and not usable: StartupTN (signed, obfuscated requests), T-Hub and Startup India (lists drawn by
+  JavaScript), Getro / Consider VC job boards (robots.txt / session only), data.gov.in (robots.txt), WE Hub (site
+  looks compromised).
+- **Budget**: "in your roles" now counts only roles you can take (India, or remote at a company hiring in India); a
+  company with roles only abroad is checked once a month instead of every 8 hours. Each run checks up to 2,600
+  companies in 13 minutes, a third of them websites whose careers page isn't known yet, companies hiring now first.
+- **New companies first**: Find jobs, Careers pages, Companies and Startups show a **New** badge and list companies
+  whose first role for you appeared in the last 3 days first.
+
 ## Job boards (ATS) read
 
 | Board | Link on company sites | Endpoint used | robots.txt |

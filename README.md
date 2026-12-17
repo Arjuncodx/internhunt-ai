@@ -59,6 +59,10 @@ web app at http://127.0.0.1:8000.
 | Job-alert emails | LinkedIn, Naukri, Internshala, Wellfound, Unstop, Cutshort, Instahyre, Indeed, Hirist, Foundit… alerts in your Gmail | Gmail (IMAP) |
 | Remote boards | Remotive, RemoteOK, Arbeitnow, Himalayas, Jobicy, We Work Remotely, Working Nomads | APIs / RSS |
 
+Companies job sites show hiring freshers are checked on their own careers pages first, every .in company careers
+page in Common Crawl is watched, and South Indian incubators (IIT Madras, VIT, IIIT Hyderabad, Villgro...) feed the
+Startups page; new companies show first with a **New** badge on every page (see docs/SOURCES.md, "Deeper company search").
+
 Every new match (score 60+) is posted to the Telegram group as soon as it is scored, once; careers-page openings are listed first.
 
 LinkedIn / Indeed / Naukri / Glassdoor are read **without logging in** (only public job pages), gently: a few searches per run.

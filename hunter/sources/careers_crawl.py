@@ -220,8 +220,12 @@ def _schedule(con, row, res):
         con.execute("UPDATE companies SET fails=?, status=?, last_checked=?, next_check=?, last_result=? WHERE key=?",
                     (fails, status, now.isoformat(), (now + timedelta(days=days)).isoformat(), res["note"][:200], res["key"]))
         return 0, 0
-    rel = [j for j in jobs if _relevant(j)]
-    india = any(_india(j) for j in jobs) or (row["india"] or 0)
+    # "In your roles" counts only roles you can take (India, or remote at a company hiring in India): a US company
+    # with ML roles in California is not promising, and must not be re-checked every few hours ahead of Indian ones.
+    unchanged_ = res["note"] == "unchanged"
+    in_india = any(_filters().region(j.get("location")) in _INDIA_REGIONS for j in jobs)
+    india = in_india or (row["country"] or "").lower() == "india" or (unchanged_ and bool(row["india"]))
+    rel = [j for j in jobs if _relevant(j) and for_india(j, india)[0]]
     if rel:
         hours = float(CFG.get("hours_if_relevant", 8))
     elif res["note"] == "unchanged":
@@ -268,18 +272,35 @@ def _south_sql():
     return f"(origin IN ('infopark','technopark','ulcyberpark','wikidata_south') OR {city})"
 
 
+def _fix_foreign_priority(con):
+    """Once: older runs counted roles anywhere in the world as 'in your roles', so foreign companies sat at the top
+    of the queue. Their counts are cleared; the next check of each company sets them again, India-only."""
+    from ..db import meta_get, meta_set
+    if meta_get(con, "india_relevance_v2"):
+        return
+    con.execute("""UPDATE companies SET relevant_ever=0, relevant=0, india=0
+                   WHERE COALESCE(country,'')<>'India' AND origin LIKE 'commoncrawl:%'
+                     AND ats NOT IN ('keka','zoho','zohocom','freshteam','page')""")
+    meta_set(con, "india_relevance_v2", "1")
+    con.commit()
+
+
 def due(con, limit):
+    _fix_foreign_priority(con)
     now = now_ist().isoformat()
+    week = (now_ist() - timedelta(days=7)).isoformat()
+    # companies a job site / Telegram / Internshala showed hiring this week come first of all (hiring_now.py)
+    hot = f"(COALESCE(hiring_at,'') >= '{week}') DESC, "
     # startups whose own site was read come first (the Startups page shows their roles)
     st = ("(key IN (SELECT company_key FROM startups WHERE status='ok')) DESC, "
           if con.execute("SELECT 1 FROM sqlite_master WHERE name='startups'").fetchone() else "")
     tracked = con.execute("""SELECT * FROM companies WHERE status='tracked' AND (next_check='' OR next_check<=?)
-                             ORDER BY """ + st + """relevant_ever DESC, """ + _south_sql() + """ DESC, india DESC, """ + _INDIAN_FIRST + """ DESC,
+                             ORDER BY """ + hot + st + """relevant_ever DESC, """ + _south_sql() + """ DESC, india DESC, """ + _INDIAN_FIRST + """ DESC,
                              (last_checked='') DESC, next_check LIMIT ?""",
                           (now, limit)).fetchall()
     # websites without a known careers page: new ones first, then ones whose last search failed long enough ago
     new_sites = con.execute("""SELECT * FROM companies WHERE status='new' OR (status='no_careers' AND next_check<=?)
-                               ORDER BY status='no_careers',
+                               ORDER BY """ + hot + """status='no_careers',
                                origin IN ('wikidata_large','wikidata','wikidata_south') DESC, """ + _south_sql() + """ DESC,
                                added_at LIMIT ?""",
                             (now, int(CFG.get("max_new_sites_per_run", 300)))).fetchall()
@@ -291,9 +312,13 @@ def crawl(con, max_companies=None, minutes=None, workers=None):
     deadline = time.time() + 60 * float(minutes or CFG.get("minutes_per_run", 10))
     workers = int(workers or CFG.get("workers", 24))
     tracked, new_sites = due(con, max_companies)
-    rows = tracked + new_sites[: max(0, max_companies - len(tracked))]
+    # new websites always get a share of the run: with tens of thousands of boards due, they would otherwise wait forever
+    n_new = min(len(new_sites), int(max_companies * float(CFG.get("new_site_share", 0.35))))
+    tracked = tracked[: max_companies - n_new]
+    rows = tracked + new_sites[: max_companies - len(tracked)]
     random.shuffle(rows)  # mix job boards and websites so no single site's queue blocks the pool
-    rows.sort(key=lambda r: -(r["relevant_ever"] or 0))
+    week = (now_ist() - timedelta(days=7)).isoformat()
+    rows.sort(key=lambda r: (-((r["hiring_at"] or "") >= week), -(r["relevant_ever"] or 0)))  # hiring now first
     known_ids = {r["id"] for r in con.execute("SELECT id FROM jobs")}
     jobs, checked, openings, relevant, errors = [], 0, 0, 0, 0
     by_key = {r["key"]: r for r in rows}
@@ -346,6 +371,11 @@ def fetch_all():
             discover_companies.refresh(con)
         except Exception as e:
             log.warning("company discovery failed: %s", e)
+        try:  # companies job sites showed hiring freshers: their own careers pages first (hiring_now.py)
+            from . import hiring_now
+            hiring_now.run(con, minutes=float(CFG.get("hiring_now_minutes", 3)))
+        except Exception as e:
+            log.warning("hiring now failed: %s", e)
         return crawl(con)
     finally:
         con.close()

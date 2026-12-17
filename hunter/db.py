@@ -65,6 +65,9 @@ def connect():
             con.execute(f"ALTER TABLE jobs ADD COLUMN {col} TEXT DEFAULT ''")
     if "applicants" not in cols:
         con.execute("ALTER TABLE jobs ADD COLUMN applicants INTEGER")
+    ccols = {r["name"] for r in con.execute("PRAGMA table_info(companies)")}
+    if "hiring_at" not in ccols:  # last time a job board / Telegram / Internshala showed this company hiring freshers
+        con.execute("ALTER TABLE companies ADD COLUMN hiring_at TEXT DEFAULT ''")
     con.commit()
     return con
 

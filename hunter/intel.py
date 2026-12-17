@@ -218,6 +218,7 @@ def directory(con):
     # your field only: roles of an unrelated kind (sales, HR, accounts, nursing...) score 40 or less and are dropped
     ops = [o for o in ops if in_focus(sc[o["id"]], o.get("title") or "")]
     week = (now_ist() - timedelta(days=7)).isoformat()
+    new_since = (now_ist() - timedelta(days=3)).isoformat()
     by_co = {}
     for o in ops:
         by_co.setdefault(o["company_key"], []).append(o)
@@ -243,6 +244,9 @@ def directory(con):
             "openings": len(mine), "stored": len(mine),
             "matches": sum(1 for s in ms if s >= 60), "strong": sum(1 for s in ms if s >= 75), "best": max(ms) if ms else 0,
             "new_week": sum(1 for o in mine if (o.get("first_seen") or "") >= week),
+            # new company: its first role for you showed up in the last 3 days, or a job site showed it hiring now
+            "new_co": bool(mine and min((o.get("first_seen") or "9") for o in mine) >= new_since)
+                      or ("hiring_at" in r.keys() and (r["hiring_at"] or "") >= new_since and bool(mine)),
             "verified": v["verdict"] if v else "", "verify_reason": v["reason"] if v else "",
             "industry": (v or {}).get("industry") or "", "size": size, "size_why": size_why,
             "employees": (facts.get(r["key"]) or {}).get("employees") or 0,

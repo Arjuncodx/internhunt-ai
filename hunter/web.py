@@ -414,6 +414,22 @@ def jobs(min_score: int = 0, include_hidden: bool = False):
                 r["match"] = {k: m[k] for k in ("score", "band", "parts", "matched", "missing", "exp_ok", "verdict", "advice")}
     except Exception as e:
         log.warning("match scores failed: %s", e)
+    try:  # new company: the first job from it was found in the last 3 days (shown first, with a "New" badge)
+        from .applied import co_norm
+        con = connect()
+        try:
+            first = {}
+            for c, f in con.execute("SELECT company, MIN(found_at) FROM jobs GROUP BY lower(company)"):
+                k = co_norm(c)
+                if k and (k not in first or (f or "") < first[k]):
+                    first[k] = f or ""
+        finally:
+            con.close()
+        since = (now_ist() - timedelta(days=3)).isoformat()
+        for r in rows:
+            r["new_co"] = first.get(co_norm(r.get("company")), "") >= since
+    except Exception as e:
+        log.warning("new companies failed: %s", e)
     rows.sort(key=lambda r: (r["est"], -(r["score"] or 0)))
     if not include_hidden:
         rows = [r for r in rows if r["user_status"] != "hidden"]

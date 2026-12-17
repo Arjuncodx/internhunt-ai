@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Modal } from "./ui.jsx";
+import { Modal, NewTag, newFirst } from "./ui.jsx";
 import { appliedCos, marks } from "./store.js";
 import {
   ArrowLeft, ArrowUpRight, Bell, Check, CheckCircle2, ChevronDown, FileUp, Globe, MapPin, Plus, Search, ShieldCheck, Undo2, X,
@@ -329,7 +329,7 @@ export default function Companies({ api, act: act0, opened = {}, go, initialTab,
     .sort({ matches: (a, b) => b.strong - a.strong || b.matches - a.matches || b.best - a.best, openings: (a, b) => b.openings - a.openings,
       size: (a, b) => sizeRank[b.size] - sizeRank[a.size] || (b.employees || 0) - (a.employees || 0) || b.total_openings - a.total_openings,
       fresh: (a, b) => b.new_week - a.new_week, checked: (a, b) => (b.last_checked || "").localeCompare(a.last_checked || ""),
-      name: (a, b) => a.name.localeCompare(b.name) }[f.sort]);
+      name: (a, b) => a.name.localeCompare(b.name) }[f.sort]).sort(f.sort === "name" ? () => 0 : newFirst(() => 0));
   const roles = ops.filter((o) => !appliedCo(coOf[o.company_key] || {}) && o.score >= of.min && (!of.q || `${o.title} ${coOf[o.company_key]?.name} ${o.location} ${o.department} ${o.matched.join(" ")}`.toLowerCase().includes(of.q.toLowerCase()))
     && (!of.region || regionOf(o) === of.region) && (!of.kind || o.kind === of.kind) && (!of.fresh || new Date(o.first_seen) > week))
     .sort((a, b) => b.score - a.score);
@@ -403,7 +403,7 @@ export default function Companies({ api, act: act0, opened = {}, go, initialTab,
                   <div className="flex items-start gap-3">
                     <CoMark name={c.name} />
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5"><span className="truncate text-[15px] font-semibold text-slate-900">{c.name}</span>{c.verified === "employer" && <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600" title="Checked: a real employer" />}<span className="ml-auto"><SizeTag c={c} /></span></div>
+                      <div className="flex items-center gap-1.5"><span className="truncate text-[15px] font-semibold text-slate-900">{c.name}</span><NewTag show={c.new_co} />{c.verified === "employer" && <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600" title="Checked: a real employer" />}<span className="ml-auto"><SizeTag c={c} /></span></div>
                       <div className="truncate text-[12.5px] text-slate-500">{[c.city || REGION[c.region], c.industry, c.size !== "small" && c.size_why].filter(Boolean).join(" · ") || "India"}</div>
                     </div>
                   </div>

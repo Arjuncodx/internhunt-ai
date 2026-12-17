@@ -10,3 +10,4 @@ cryptography>=42
 httpx
 python-jobspy>=1.5
 pypdf>=4.0
+duckdb>=1.1                       # reads Common Crawl's parquet URL index (sources/cc_table.py)

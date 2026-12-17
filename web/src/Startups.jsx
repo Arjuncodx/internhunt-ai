@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Modal, scoreTone, when } from "./ui.jsx";
+import { Modal, NewTag, newFirst, scoreTone, when } from "./ui.jsx";
 import { ArrowUpRight, Bookmark, Check, ChevronDown, Copy, ExternalLink, Link2, Mail, MapPin, MessageCircle, Search, X } from "lucide-react";
 import { appliedCos, startupMarks } from "./store.js";
 
@@ -239,7 +239,7 @@ function Card({ s, onOpen }) {
         <Mark name={s.name} />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
-            <span className="truncate text-[15px] font-semibold text-slate-900">{s.name}</span>
+            <span className="truncate text-[15px] font-semibold text-slate-900">{s.name}</span><NewTag show={s.new_co} />
             {s.user_state ? <span className="shrink-0 rounded bg-slate-900 px-1.5 py-px text-[10.5px] font-medium text-white">{STATE_LABEL[s.user_state]}</span>
               : s.applied && <span className="shrink-0 rounded bg-emerald-600 px-1.5 py-px text-[10.5px] font-medium text-white">Applied</span>}
           </div>
@@ -307,7 +307,8 @@ export default function Startups({ api, isStatic, toast, P }) {
     && (!f.email || s.emails.length) && (!f.hiring || s.roles_count) && (!f.fresher || s.fresher_signal)
     && (!f.open || !["emailed", "applied", "replied", "skip"].includes(s.user_state)) && s.user_state !== (f.open ? "skip" : "__"))
     .sort({ best: (a, b) => bet(b, focus) - bet(a, focus), reach: (a, b) => b.reach - a.reach, fit: (a, b) => FOCUS[focus].score(b) - FOCUS[focus].score(a),
-      roles: (a, b) => b.roles_good - a.roles_good || b.roles_count - a.roles_count, name: (a, b) => a.name.localeCompare(b.name) }[f.sort]);
+      roles: (a, b) => b.roles_good - a.roles_good || b.roles_count - a.roles_count, name: (a, b) => a.name.localeCompare(b.name) }[f.sort])
+    .sort(f.sort === "name" ? () => 0 : newFirst(() => 0));  // new startups first (stable: keeps the order above)
   const cur = sel ? all.find((s) => s.key === sel) : null;
   const setState = (s, st) => {
     setD({ ...d, startups: d.startups.map((x) => (x.key === s.key ? { ...x, user_state: st, user_at: st ? new Date().toISOString() : "" } : x)) });

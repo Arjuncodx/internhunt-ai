@@ -1146,7 +1146,8 @@ def refresh_startups(con, minutes=10.0):
             log.warning("PIN code file failed: %s", e)
         meta_set(con, "startup_sources_day", today_str())
     half = end - minutes * 60 / 2  # the directories get at most half the time, reading sites the rest
-    for name, fn in (("beststartup", startup_sources.from_beststartup), ("ksum", startup_sources.from_ksum)):
+    for name, fn in (("beststartup", startup_sources.from_beststartup), ("ksum", startup_sources.from_ksum),
+                     ("fund_pages", startup_sources.from_fund_pages)):
         if time.time() >= half:
             break
         try:  # each resumes where the last run stopped

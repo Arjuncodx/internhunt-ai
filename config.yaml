@@ -331,21 +331,24 @@ career_pages: []
 # companies. Companies come from companies.yaml, YC (India), Wikidata (Indian IT companies), GitHub startup lists
 # and job boards found in the Common Crawl index (see docs/SOURCES.md). robots.txt is always obeyed; no login.
 careers_crawl:
-  max_companies_per_run: 1500     # companies checked per hourly run (the rest wait their turn)
-  minutes_per_run: 10             # stop starting new checks after this
-  workers: 24                     # sites read in parallel (each site still gets one request at a time)
+  max_companies_per_run: 2600     # companies checked per hourly run (the rest wait their turn)
+  minutes_per_run: 13             # stop starting new checks after this
+  new_site_share: 0.35            # part of each run kept for websites whose careers page isn't known yet
+  hiring_now_minutes: 2           # companies job sites showed hiring freshers: matched / looked up first (hiring_now.py)
+  workers: 32                     # sites read in parallel (each site still gets one request at a time)
   seconds_between_requests_per_site: 2.0
   seconds_between_requests_per_api: 0.5   # job-board APIs (Lever, Greenhouse, Keka...) that serve many companies
-  max_new_sites_per_run: 600      # websites whose careers page is looked for per run (South India first)
+  max_new_sites_per_run: 900      # websites whose careers page is looked for per run (South India first)
   max_pages_per_new_site: 8       # pages tried when looking for a careers page
   details_per_page: 10            # new openings in your roles opened per company for description/location/date
   hours_if_relevant: 8            # re-check soon when a company has openings in your roles
   hours_if_india: 24
-  hours_if_foreign_only: 144
+  hours_if_foreign_only: 720     # no opening you can take (all abroad): once a month
   hours_if_empty: 72
   max_fails: 6                    # unreadable this many times in a row -> stop checking
   discovery_every_days: 7         # re-read the company lists weekly
-  discovery_minutes: 6
+  discovery_minutes: 8
+  cc_table_snapshots: 12          # Common Crawl snapshots whose .in careers pages / Indian job boards are read (cc_table.py)
   commoncrawl_collections: 12     # Common Crawl snapshots read, newest first (each found different companies;
                                   # read a little each run, remembered, so later runs carry on)
   commoncrawl_pages_per_target: 10
@@ -360,6 +363,27 @@ careers_crawl:
     - 'site:keka.com careers intern OR fresher'
     - 'site:zohorecruit.in OR site:zohorecruit.com intern OR fresher'
     - 'site:freshteam.com jobs intern OR fresher India'
+    # South India, city by city: small companies on Indian job-board systems that no list has yet
+    - 'site:keka.com careers Chennai OR Coimbatore OR Madurai OR Trichy'
+    - 'site:keka.com careers Kochi OR Trivandrum OR Kozhikode OR Thrissur'
+    - 'site:keka.com careers Bengaluru OR Mysuru OR Mangaluru intern OR fresher OR trainee'
+    - 'site:keka.com careers Hyderabad OR Visakhapatnam OR Vijayawada'
+    - 'site:zohorecruit.in OR site:zohorecruit.com Chennai OR Coimbatore OR Madurai OR Salem OR Erode'
+    - 'site:zohorecruit.in OR site:zohorecruit.com Kochi OR Trivandrum OR Kozhikode OR Hyderabad'
+    - 'site:freshteam.com jobs Chennai OR Coimbatore OR Kochi OR Trivandrum'
+    - 'site:freshteam.com jobs Bengaluru OR Hyderabad intern OR fresher OR "graduate trainee"'
+    - 'site:jobs.lever.co Chennai OR Coimbatore OR Kochi OR Trivandrum'
+    - 'site:jobs.ashbyhq.com Bengaluru OR Hyderabad OR Chennai intern OR "new grad" OR fresher'
+    - 'site:apply.workable.com Chennai OR Coimbatore OR Kochi OR Hyderabad'
+    - 'site:careers.kula.ai intern OR fresher OR trainee'
+    - '"careers" "we are hiring" startup Hyderabad OR Vizag OR Vijayawada software OR AI OR data'
+    - 'site:recruitee.com OR site:breezy.hr OR site:teamtailor.com India Bengaluru OR Chennai OR Hyderabad'
+    - 'site:bamboohr.com careers India Bengaluru OR Chennai OR Hyderabad OR Kochi'
+    - 'site:myworkdayjobs.com Chennai OR Coimbatore OR Hyderabad intern OR "graduate trainee" OR fresher'
+    - 'site:rippling.com OR site:ats.rippling.com India Bengaluru OR Chennai intern OR fresher'
+    - '"careers" "we are hiring" startup Coimbatore OR Madurai OR Trichy OR Salem OR Tirunelveli software'
+    - '"careers" "current openings" startup Kochi OR Trivandrum OR Kozhikode OR Thrissur software OR AI'
+    - '"careers" "current openings" startup Chennai "machine learning" OR "data science" OR "AI"'
   github_lists:                   # raw URLs of public startup lists (markdown or JSON)
     - https://raw.githubusercontent.com/hemanth/bangalore-startups/master/startups.json
     - https://raw.githubusercontent.com/pHequals7/isjb/main/data/accel.json
@@ -386,7 +410,7 @@ careers_crawl:
 
 source_minutes:                   # sources run side by side; one that takes longer is skipped for that run
   default: 12
-  careers: 20                     # company-list refresh (<= 6 min) + careers crawl (<= 10 min)
+  careers: 26                     # company-list refresh (<= 8 min) + hiring now (<= 2 min) + careers crawl (<= 13 min)
 
 # Course sellers, training institutes and certificate mills that post "internships" (usually to sell a course or
 # charge for the certificate later). Company names below are always dropped; names with words like Training,
@@ -398,6 +422,12 @@ startup_portfolio_pages:
   - {url: "https://www.bettercapital.vc/portfolio", name: Better Capital}
   - {url: "https://www.primevp.in/portfolio", name: Prime Venture Partners}
   - {url: "https://nsrcel.org/startups", name: "NSRCEL, IIM Bangalore"}
+  # incubators and funds whose page HTML carries the startups' links (checked 17 Dec 2026)
+  - {url: "https://vittbi.com/portfolio-companies/", name: "VIT TBI, Vellore"}
+  - {url: "https://cie.iiit.ac.in/startup-portfolio/", name: "CIE, IIIT Hyderabad"}
+  - {url: "https://villgro.org/companies/", name: "Villgro, Chennai"}
+  - {url: "https://nativelead.org/startups.php", name: "Nativelead, Tamil Nadu"}
+  - {url: "https://www.indiaquotient.in/portfolio", name: "India Quotient"}
 
 paid_course_filter:
   companies: [mhtechin, training basket, codeatrix, codsoft, oasis infobyte, prodigy infotech, codealpha, cognifyz,

@@ -377,3 +377,87 @@ def from_portfolios(con):
 
 COLLECTORS.update({"iitm_respark": from_iitm_respark,  # Failory: its page markup gave no entries; left out
                    "portfolio": from_portfolios})
+
+# ---------------------------------------------------------------- incubators and funds (checked 17 Dec 2026)
+def from_iitm_incubation(con):
+    """IIT Madras Incubation Cell portfolio: its own JSON API (the one its portfolio page loads), ~425 startups."""
+    con.execute(META)
+    r = polite.get("https://incubation.iitm.ac.in/api/portfolios/active?page=1&limit=1000")
+    if r is None or r.status_code != 200:
+        return 0
+    try:
+        items = r.json().get("data") or []
+    except ValueError:
+        return 0
+    n = 0
+    for c in items:
+        site = (c.get("website_url") or "").strip()
+        if site and "://" not in site:
+            site = "https://" + site
+        n += _add(con, site, c.get("company_name") or "", "iitm_incubation", "Chennai", state="Tamil Nadu",
+                  sector=c.get("industry") or "", directory_url="https://incubation.iitm.ac.in/portfolio")
+    con.commit()
+    return n
+
+
+def from_elevation(con):
+    """Elevation Capital portfolio: company links in the page's embedded data."""
+    con.execute(META)
+    h = _raw("https://elevationcapital.com/portfolio")
+    n = 0
+    for link in set(re.findall(r'"_type":"externalLink","reference":null,"text":"[^"]*","url":"(https?://[^"]+)"', h)):
+        host = re.sub(r"^www\.", "", domain_of(link))
+        if host and not _NOT_STARTUP.search(host) and "elevationcapital" not in host:
+            n += _add(con, f"https://{host}", host.split(".")[0].title(), "portfolio", sector="portfolio: Elevation Capital",
+                      directory_url="https://elevationcapital.com/portfolio")
+    con.commit()
+    return n
+
+
+# fund sites with one page per company: list page -> detail pages -> the company's website link
+_TWO_STEP = [
+    ("Kalaari Capital", "https://www.kalaari.com/portfolio", r'href="(/portfolio/[a-z0-9-]+)"',
+     r'<a aria-label="visit our website" href="(https?://[^"]+)"'),
+    ("Stellaris", "https://www.stellarisvp.com/portfolio", r'href="(/portfolio/[a-z0-9-]+)"',
+     r'aria-label="company website" href="(https?://[^"]+)"'),
+    ("3one4 Capital", "https://www.3one4capital.com/portfolio", r'href="(/portfolio-companies/[a-z0-9-]+)"',
+     r'href="(https?://[^"]+)"[^>]*class="pc-social-link'),
+    ("Inflexor", "https://www.inflexor.com/portfolio", r'href="(/portfolio/[a-z0-9-]+)"',
+     r'href="(https?://[^"]+)" class="social-link-portfolio'),
+    ("Blume Ventures", "https://blume.vc/startups", r'href="https://blume\.vc/([a-z0-9-]+)"',
+     r'"mainEntityOfPage":\{"@type":"WebPage","url":"(https?://[^"]+)"'),
+]
+_NEWS = re.compile(r"(?:^|\.)(?:economictimes|yourstory|inc42|techcrunch|livemint|business-standard|moneycontrol|prnewswire|"
+                   r"businesswire|reuters|vccircle|entrackr|thehindu|financialexpress|blume|kalaari|stellarisvp|3one4capital|"
+                   r"inflexor)\.", re.I)
+
+
+def from_fund_pages(con, deadline=None):
+    """Resumable (meta fund_pages_done): every detail page read once."""
+    import time as _t
+    from urllib.parse import urljoin
+    con.execute(META)
+    done = set(json.loads(meta_get(con, "fund_pages_done") or "[]"))
+    n = 0
+    for label, page, list_rx, site_rx in _TWO_STEP:
+        h = _raw(page)
+        for slug in dict.fromkeys(re.findall(list_rx, h)):
+            url = urljoin(page, slug) if slug.startswith("/") else f"https://blume.vc/{slug}"
+            if url in done or slug in ("startups", "portfolio", "team", "about", "news", "contact", "blog"):
+                continue
+            if deadline and _t.time() > deadline:
+                break
+            done.add(url)
+            for link in re.findall(site_rx, _raw(url)):
+                host = re.sub(r"^www\.", "", domain_of(link))
+                if host and not _NOT_STARTUP.search(host) and not _NEWS.search(host):
+                    n += _add(con, f"https://{host}", slug.rsplit("/", 1)[-1].replace("-", " ").title(), "portfolio",
+                              sector=f"portfolio: {label}", directory_url=url)
+                    break
+            con.commit()
+    meta_set(con, "fund_pages_done", json.dumps(sorted(done)))
+    con.commit()
+    return n
+
+
+COLLECTORS.update({"iitm_incubation": from_iitm_incubation, "elevation": from_elevation})

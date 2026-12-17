@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { RotateCcw, Search, SlidersHorizontal } from "lucide-react";
 import { LS } from "./store.js";
+import { newFirst } from "./ui.jsx";
 import { JobRow, daysOld, isRemote, stage } from "./jobui.jsx";
 
 // ================================================================ Find jobs: one list, every filter you need, remembered
@@ -80,8 +81,9 @@ export default function Find({ jobs, act, opened, initialKind }) {
       pay: (a, b) => (b.stipend_month ?? -1) - (a.stipend_month ?? -1),
       short: (a, b) => (a.months ?? 99) - (b.months ?? 99),
     }[f.sort];
+    const cmp = f.sort === "new" ? by : newFirst(by);  // new companies first (except Newest first)
     // jobs you opened with Apply go to the end until they're applied (or you press "Not yet")
-    return l.sort((a, b) => (!!a.co_applied) - (!!b.co_applied) || (!!opened[a.id]) - (!!opened[b.id]) || by(a, b));  // company already applied to: last
+    return l.sort((a, b) => (!!a.co_applied) - (!!b.co_applied) || (!!opened[a.id]) - (!!opened[b.id]) || cmp(a, b));  // company already applied to: last
   }, [all, f, opened]); // eslint-disable-line react-hooks/exhaustive-deps
   const kindCount = (k) => all.filter((r) => pass(r, true) && (k === "all" || (k === "internship" ? r.kind === "internship" : r.kind !== "internship"))).length;
   const changed = Object.entries(DEFAULTS).filter(([k, v]) => k !== "kind" && k !== "sort" && f[k] !== v).length;

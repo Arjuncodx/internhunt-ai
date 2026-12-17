@@ -68,7 +68,7 @@ jobs:
           python -m hunter cloud-load state.enc 2>&1 | tail -n 1
 
       - name: Search and prepare applications
-        timeout-minutes: 45
+        timeout-minutes: 50
         run: |
           echo "SITE_URL=https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}/" >> "$GITHUB_ENV"
           export SITE_URL="https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}/"

@@ -262,7 +262,8 @@ def test_crawl_reads_board_and_schedules_next_check():
     assert titles == ["Machine Learning Intern"]  # role filter + open to India (the Berlin role is dropped)
     assert all(j["source"] == "careers:lever" and j["company"] == "Acme" for j in jobs)
     row = con.execute("SELECT * FROM companies WHERE key='lever:acme'").fetchone()
-    assert row["openings"] == 3 and row["relevant"] == 2 and row["india"] == 1
+    # "in your roles" counts only roles you can take: the Berlin ML role is not one
+    assert row["openings"] == 3 and row["relevant"] == 1 and row["india"] == 1
     assert row["next_check"] > NOW and row["last_result"].startswith("3 openings")
     # not due again until next_check
     assert careers_crawl.crawl(con, max_companies=10, minutes=1, workers=2) == []
@@ -640,3 +641,96 @@ if __name__ == "__main__":
                 polite.request = real_request
     print(f"\n{failed} failed" if failed else "\nall passed")
     sys.exit(1 if failed else 0)
+
+
+# ---------------------------------------------------------------- deeper company search (Dec 2026)
+def test_foreign_only_company_is_not_promising():
+    """A US company with ML roles only in the US: not 'in your roles', and checked again only after weeks."""
+    con = fresh_db()
+    dc.add_board(con, "lever", "usml", "US ML", origin="test")
+    use(FakeWeb({"https://api.lever.co/v0/postings/usml": [
+        {"text": "Machine Learning Intern", "hostedUrl": "https://jobs.lever.co/usml/1", "categories": {"location": "San Francisco, CA"},
+         "descriptionPlain": "ML", "createdAt": 1765000000000}]}))
+    careers_crawl.crawl(con, max_companies=10, minutes=1, workers=1)
+    row = con.execute("SELECT * FROM companies WHERE key='lever:usml'").fetchone()
+    assert row["relevant"] == 0 and row["relevant_ever"] == 0 and row["india"] == 0
+    assert row["next_check"] > (now_ist() + __import__("datetime").timedelta(days=20)).isoformat()
+
+
+def test_new_websites_get_a_share_of_every_run():
+    con = fresh_db()
+    for i in range(20):
+        dc.add_board(con, "lever", f"b{i}", f"B{i}", origin="test")
+    for i in range(10):
+        dc.add_site(con, f"https://new{i}.in", f"New{i}", "test", country="India")
+    tracked, new = careers_crawl.due(con, 10)
+    assert len(new) == 10  # due() returns both; crawl() keeps 35% of the run for the new websites
+    use(FakeWeb({}))
+    careers_crawl.CFG["new_site_share"] = 0.35
+    careers_crawl.crawl(con, max_companies=10, minutes=1, workers=2)
+    tried = con.execute("SELECT COUNT(*) FROM companies WHERE key LIKE 'site:new%' AND status<>'new'").fetchone()[0]
+    assert tried >= 3
+
+
+def test_hiring_now_marks_known_companies_and_adds_new_sites():
+    from hunter.sources import hiring_now
+    con = fresh_db()
+    dc.add_board(con, "keka", "zentrix", "Zentrix Technologies", origin="test")
+    con.execute("UPDATE companies SET next_check='2099-01-01', last_checked='2026-12-01' WHERE key='keka:zentrix'")
+    rows = [("Zentrix Technologies Pvt Ltd", "", "", "Chennai", "linkedin", "scored"),     # known by name
+            ("Kovai Labs", "kovailabs.in", "", "Coimbatore", "internshala", "manual"),     # new: website known
+            ("Mint Robotics", "", "hr@mintrobotics.co.in", "Remote", "telegram:x", "approval"),  # new: from HR email
+            ("FeeCourse Academy", "feecourse.in", "", "Chennai", "unstop", "rejected"),      # rejected: never pulled in
+            ("Confidential", "", "", "Chennai", "naukri", "scored")]                         # no name: skipped
+    for i, (co, dom, mail, loc, src, st) in enumerate(rows):
+        con.execute("INSERT INTO jobs(id, source, company, title, location, url, found_at, domain, contact_email, status) "
+                    "VALUES(?,?,?,?,?,?,?,?,?,?)", (f"h{i}", src, co, "ML Intern", loc, f"https://x/{i}", NOW, dom, mail, st))
+    con.commit()
+    use(FakeWeb({}))
+    out = hiring_now.run(con, minutes=0.2, lookups=0)
+    z = con.execute("SELECT * FROM companies WHERE key='keka:zentrix'").fetchone()
+    assert z["hiring_at"] and z["next_check"] == ""  # checked in this run
+    assert con.execute("SELECT origin FROM companies WHERE domain='kovailabs.in'").fetchone()["origin"] == "hiring:internshala"
+    assert con.execute("SELECT 1 FROM companies WHERE domain='mintrobotics.co.in'").fetchone()
+    assert not con.execute("SELECT 1 FROM companies WHERE domain='feecourse.in'").fetchone()
+    assert out["marked"] == 3
+    tracked, new = careers_crawl.due(con, 50)
+    assert tracked[0]["key"] == "keka:zentrix" and {r["domain"] for r in new[:2]} == {"kovailabs.in", "mintrobotics.co.in"}
+
+
+def test_hiring_now_website_lookup_needs_the_company_name_on_the_site():
+    from hunter.sources import hiring_now
+    assert hiring_now.candidates("Kovai Labs Pvt Ltd")[0] == "kovai.com"
+    assert hiring_now.is_their_site("Kovai Labs", "<title>Kovai Labs | AI for factories</title>")
+    assert not hiring_now.is_their_site("Kovai Labs", "<title>kovai.com is for sale</title> buy this domain")
+    assert not hiring_now.is_their_site("Kovai Labs", "<title>Welcome to nginx</title>")
+    assert hiring_now.own_domain({"domain": "", "contact_email": "jobs@gmail.com"}) == ""
+    assert hiring_now.own_domain({"domain": "internshala.com", "contact_email": "hr@acme.ai"}) == "acme.ai"
+
+
+def test_common_crawl_table_keeps_employers_only():
+    from hunter.sources import cc_table
+    ok = ["acmesoft.in", "zentrix.co.in", "kovailabs.in"]
+    bad = ["iitm.ac.in", "tn.gov.in", "brightacademy.in", "stjosephschool.in", "ameenhospital.in", "skilltraining.in",
+           "jobsalert.in", "xyzplacement.in"]
+    assert all(cc_table._good_domain(d) for d in ok)
+    assert not any(cc_table._good_domain(d) for d in bad)
+    ranges = [["a", "com,a)/", "com,z)/"], ["b", "il,co,x)/", "in,co,m)/"], ["c", "in,co,m)/x", "info,a)/"], ["d", "uk,a)/", "uk,z)/"]]
+    assert [f.rsplit("/", 1)[-1] for f in cc_table.files_for(ranges, "in,")] == ["b", "c"]
+    assert [f.rsplit("/", 1)[-1] for f in cc_table.files_for(ranges, "com,keka,")] == ["a"]
+
+
+def test_web_search_keeps_company_careers_pages(monkeypatch):
+    from hunter.sources import posts
+    con = fresh_db()
+    monkeypatch.setenv("TAVILY_API_KEY", "x")
+    monkeypatch.setattr(posts, "_tavily", lambda q: [
+        {"url": "https://kovailabs.in/careers", "text": ""}, {"url": "https://www.naukri.com/jobs-in-chennai", "text": ""},
+        {"url": "https://brightacademy.in/careers", "text": ""}, {"url": "https://jobs.lever.co/acme", "text": ""}])
+    monkeypatch.setitem(dc.CFG, "board_search_queries", ["q"])
+    monkeypatch.setattr(dc.time, "sleep", lambda s: None)
+    dc.from_web_search(con)
+    keys = {r[0] for r in con.execute("SELECT key FROM companies")}
+    assert "site:kovailabs.in" in keys and "lever:acme" in keys
+    assert not any("naukri" in k or "brightacademy" in k for k in keys)
+    assert con.execute("SELECT careers_url FROM companies WHERE key='site:kovailabs.in'").fetchone()[0] == "https://kovailabs.in/careers"

@@ -80,4 +80,12 @@ export function when(iso) {
   return d.toLocaleDateString([], { day: "numeric", month: "short", year: days > 300 ? "numeric" : undefined });
 }
 
+// a company that started hiring for you in the last few days (or a job site just showed it hiring): shown first
+export function NewTag({ show }) {
+  if (!show) return null;
+  return <span className="inline-flex shrink-0 items-center rounded-full bg-sky-600 px-1.5 py-px text-[10.5px] font-semibold uppercase tracking-wide text-white" title="New company: started hiring for you in the last 3 days">New</span>;
+}
+// new companies first, then the chosen order
+export const newFirst = (cmp) => (a, b) => (!!b.new_co - !!a.new_co) || cmp(a, b);
+
 export const scoreTone = (n) => (n >= 75 ? "bg-emerald-50 text-emerald-700 ring-emerald-200" : n >= 60 ? "bg-amber-50 text-amber-700 ring-amber-200" : "bg-slate-50 text-slate-500 ring-slate-200");

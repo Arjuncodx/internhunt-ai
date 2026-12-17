@@ -497,19 +497,48 @@ def from_web_search(con):
             log.info("board search %r failed: %s", q, e)
             continue
         for r in results:
-            for a, s in ats.detect_all(f"{r.get('url') or ''} {r.get('text') or ''}"):
+            boards = [(a, s) for a, s in ats.detect_all(f"{r.get('url') or ''} {r.get('text') or ''}") if a in ats.READERS]
+            for a, s in boards:
                 n += add_board(con, a, s, origin="websearch")
+            if not boards:  # a company's own careers page in the results: watched directly
+                n += _careers_page_result(con, r.get("url") or "")
         time.sleep(1)
     con.commit()
     return n
 
 
+_CAREERS_URL = re.compile(r"/(careers?|jobs|job-openings|current-openings|openings|join-?us|work-?with-?us|hiring)(/|\.html?|\.php|$)", re.I)
+
+
+def _careers_page_result(con, url):
+    """A search result that is a company's own careers page (not a job site, college or course seller) -> tracked."""
+    from .cc_table import NOT_EMPLOYER
+    from .hiring_now import _NOT_COMPANY
+    dom = domain_of(url)
+    if not dom or not _CAREERS_URL.search(urlparse(url).path) or _NOT_COMPANY.search(dom) or NOT_EMPLOYER.search(dom):
+        return 0
+    if con.execute("SELECT 1 FROM companies WHERE domain=? LIMIT 1", (dom,)).fetchone():
+        return 0
+    return add_company(con, f"site:{dom}", dom.split(".")[0].replace("-", " ").title(), f"https://{dom}", "websearch",
+                       country="India" if dom.endswith(".in") else "", ats_name="page", careers_url=_clean(url))
+
+
 COLLECTORS = {"own_lists": from_own_lists, "yc": from_yc, "wikidata": from_wikidata,
               "wikidata_south": from_wikidata_south, "wikidata_large": from_wikidata_large, "github_lists": from_github_lists, "infopark": from_infopark,
               "ulcyberpark": from_ulcyberpark,
-              "technopark": from_technopark, "commoncrawl": from_commoncrawl, "web_search": from_web_search}
+              "technopark": from_technopark, "cc_table": None, "commoncrawl": from_commoncrawl,
+              "web_search": from_web_search}
 # Sources that take several runs: they get the run's deadline and count as done only when this meta flag is set.
-_RESUMABLE = {"commoncrawl": "cc_complete", "infopark": "infopark_complete", "technopark": "technopark_complete"}
+_RESUMABLE = {"commoncrawl": "cc_complete", "infopark": "infopark_complete", "technopark": "technopark_complete",
+              "cc_table": "cct_complete"}
+
+
+def _cc_table(con, deadline=None):
+    from .cc_table import from_cc_table  # Indian careers pages + Indian job boards from Common Crawl's parquet index
+    return from_cc_table(con, deadline=deadline)
+
+
+COLLECTORS["cc_table"] = _cc_table
 
 
 def refresh(con, force=False, minutes=None):
