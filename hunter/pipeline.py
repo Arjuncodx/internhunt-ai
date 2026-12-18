@@ -8,6 +8,7 @@ from datetime import date
 from . import contacts, details, filtering, liveness, mailer, pack, report, scoring, tailor
 from .common import COMPANIES, CONFIG, MASTER, OUT, ROOT, VAULT, HOME, env, fake_mode, job_id, log, now_ist, today_str
 from .db import event, meta_get, meta_set, upsert_job
+from . import llm
 from .llm import LLMBudgetExceeded, LLMBusy, ask_json
 from .sources import adzuna, alerts, careers_crawl, more, portals, posts, remote
 
@@ -213,10 +214,13 @@ def score(con):
     last_err = ""
     todo = list(first) + list(then)
     results, stop = {}, False
-    for k in range(0, len(todo), BATCH):  # several jobs per AI call
+    k = 0
+    while k < len(todo):  # several jobs per AI call (more on Gemini: the day's allowance counts requests)
         if stop or _past_deadline("scoring"):
             break
-        chunk = [dict(r) for r in todo[k:k + BATCH]]
+        size = llm.batch_size(BATCH)
+        chunk = [dict(r) for r in todo[k:k + size]]
+        k += size
         try:
             results.update(scoring.score_batch(chunk))
         except LLMBudgetExceeded:

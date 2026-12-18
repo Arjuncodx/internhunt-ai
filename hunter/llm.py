@@ -103,11 +103,20 @@ def _ask_oai(prompt, temperature):
                 log.warning("LLM %s network error: %s", model, _safe(e, o["key"]))
                 time.sleep(3)
                 continue
-            if r.status_code == 429:  # rate limit: wait it out (Retry-After if given)
+            if r.status_code == 429:
                 if re.search(r"credit|quota|billing|exhausted|spending", r.text, re.I) and "rate" not in r.text.lower():
                     raise LLMBudgetExceeded("AI key has no credits left")
-                time.sleep(min(30, float(r.headers.get("retry-after") or 8)))
+                after = _retry_after(r)
+                if _daily_limit(r.text) or after > 60:  # used up for today: no point waiting, next model
+                    log.info("LLM %s: daily limit reached, not used again this run", model)
+                    _bad["free"].add(model)
+                    break
+                log.info("LLM %s: rate limited, waiting %.0f s", model, min(30, after))
+                time.sleep(min(30, after))  # per-minute limit: wait it out
                 continue
+            if r.status_code == 400 and "json_validate_failed" in r.text and attempt == 0:
+                log.info("LLM %s: answer was not valid JSON, asking again", model)
+                continue  # a bad generation, not a bad model: one more try
             if r.status_code in (401, 402, 403):
                 log.warning("LLM %s %s: %s", model, r.status_code, _safe(r.text[:300], o["key"]))
                 raise LLMBudgetExceeded(f"AI key refused ({r.status_code}): check the key / credits")
@@ -127,9 +136,32 @@ def _ask_oai(prompt, temperature):
             _fails_in_row = 0
             return res
     _fails_in_row += 1
+    if all(m in _bad["free"] for m in o["models"][:_MODELS_PER_CALL]):
+        raise LLMBudgetExceeded("every AI model is used up for today")
     if _fails_in_row >= 4:
         raise LLMBudgetExceeded("4 LLM calls in a row failed")
     raise RuntimeError("LLM call failed")
+
+
+def batch_size(default=6):
+    """Jobs per scoring call: Gemini takes long prompts and its free plan counts requests per day, so 12;
+    Groq's free plan allows 8,000 tokens a minute, so 5. HUNTER_SCORE_BATCH, if set, wins."""
+    if env("HUNTER_SCORE_BATCH"):
+        return default
+    on_groq = provider() in ("xai", "groq") or _oai_only or (_has_oai() and _gemini_pause_until > time.time())
+    return 5 if on_groq else 12
+
+
+def _retry_after(r):
+    try:
+        return float(r.headers.get("retry-after") or 8)
+    except ValueError:
+        return 8.0
+
+
+def _daily_limit(text):
+    """429 because the day's allowance is gone (Groq: 'tokens per day (TPD)' / 'requests per day (RPD)')."""
+    return bool(re.search(r"per day|\(TPD\)|\(RPD\)|daily", text or "", re.I))
 
 
 class LLMBudgetExceeded(Exception):
@@ -151,8 +183,10 @@ class _QualityUnavailable(Exception):
 def reset_run():
     """Web app: each search is a fresh run (call budget, failed-model lists, provider switch)."""
     global _calls, _fails_in_row, _oai_only, _key_name
-    global _gemini_busy
+    global _gemini_busy, _gemini_pause_until
     _calls = _fails_in_row = _gemini_busy = 0
+    _gemini_pause_until = 0.0
+    _busy_only.clear()
     _oai_only, _key_name = False, "free"
     for v in _bad.values():
         v.clear()
@@ -289,6 +323,13 @@ def ask_json(prompt, temperature=0.3, kind="fast"):
     global _oai_only
     if provider() in ("xai", "groq") or _oai_only:
         return _ask_oai(prompt, temperature)
+    if _has_oai() and _gemini_resting():
+        try:
+            return _ask_oai(prompt, temperature)
+        except LLMBudgetExceeded:  # Groq used up for today: back to Gemini at once
+            log.info("Groq used up: back to Gemini")
+            globals()["_gemini_pause_until"] = 1.0  # ends the pause on the next check
+            _gemini_resting()
     if _has_oai():  # Gemini first; Grok/Groq takes over when Gemini is out of quota or busy
         try:
             return _ask_gemini(prompt, temperature, kind)
@@ -297,14 +338,36 @@ def ask_json(prompt, temperature=0.3, kind="fast"):
                      next(env(k) for k in _OAI_KEYS if env(k)).startswith("gsk_") else "Grok")
             _oai_only = True
             return _ask_oai(prompt, temperature)
-        except (LLMBusy, RuntimeError) as e:  # Gemini overloaded / model gone: Groq answers this one
-            global _gemini_busy
+        except (LLMBusy, RuntimeError) as e:  # Gemini overloaded / model gone: Groq answers for a while
+            global _gemini_busy, _gemini_pause_until
             _gemini_busy += 1
             if _gemini_busy >= 2:  # busy twice: don't wait on Gemini's timeouts for every job
-                log.info("Gemini busy (%s): using Groq for the rest of this run", e)
-                _oai_only = True
+                log.info("Gemini busy (%s): using Groq for %d s, then Gemini again", e, GEMINI_PAUSE)
+                _gemini_pause_until = time.time() + GEMINI_PAUSE
+                _gemini_busy = 0
             return _ask_oai(prompt, temperature)
     return _ask_gemini(prompt, temperature, kind)
+
+
+GEMINI_PAUSE = 180          # seconds on Groq after Gemini was busy twice
+_gemini_pause_until = 0.0
+_busy_only = set()          # (key name, model) set aside only because it was overloaded (5xx / timeout)
+
+
+def _gemini_resting():
+    """True while Gemini sits out after being busy. When the pause ends, models set aside only for being
+    overloaded get another chance (models that are gone or out of quota stay out)."""
+    global _gemini_pause_until
+    if not _gemini_pause_until:
+        return False
+    if time.time() < _gemini_pause_until:
+        return True
+    _gemini_pause_until = 0.0
+    for k, m in list(_busy_only):
+        _bad[k].discard(m)
+    _busy_only.clear()
+    log.info("trying Gemini again")
+    return False
 
 
 def _ask_gemini(prompt, temperature, kind):
@@ -340,6 +403,8 @@ def _ask(prompt, temperature, kind):
         raise RuntimeError(f"{_KEYS[_key_name]} secret is missing")
     models = _candidates(key, kind)[:_MODELS_PER_CALL]
     if not models:
+        if any(k == _key_name for k, _ in _busy_only):  # only resting, not used up
+            raise LLMBusy("every Gemini model is busy right now")
         raise LLMBudgetExceeded("no Gemini model left for this run")
     body = {"contents": [{"parts": [{"text": prompt}]}],
             "generationConfig": {"temperature": temperature, "responseMimeType": "application/json"}}
@@ -366,6 +431,7 @@ def _ask(prompt, temperature, kind):
             except requests.RequestException as e:
                 log.warning("LLM %s network error: %s", model, _safe(e, key))
                 _bad[_key_name].add(model)
+                _busy_only.add((_key_name, model))
                 busy += 1
                 time.sleep(3)
                 break
@@ -373,9 +439,13 @@ def _ask(prompt, temperature, kind):
                 log.warning("LLM %s %s: %s", model, r.status_code, _safe(r.text[:300], key))
                 if r.status_code in (402, 404, 429, 500, 502, 503, 504):
                     _bad[_key_name].add(model)
-                    if r.status_code == 402 or (r.status_code == 429 and re.search(r"quota|exceeded", r.text, re.I)):
+                    per_minute = r.status_code == 429 and not re.search(r"PerDay", r.text)
+                    if r.status_code >= 500 or per_minute:  # busy / per-minute limit: may answer again soon
+                        _busy_only.add((_key_name, model))
+                    if r.status_code == 402 or (r.status_code == 429 and not per_minute
+                                                and re.search(r"quota|exceeded", r.text, re.I)):
                         quota += 1
-                    if r.status_code in (500, 502, 503, 504):
+                    if r.status_code in (500, 502, 503, 504) or per_minute:
                         busy += 1
                     if r.status_code == 404:
                         missing += 1
