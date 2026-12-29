@@ -136,7 +136,7 @@ Ranking: every job that passes the filters shows at once with a keyword **estima
   in each browser: use **Use this profile on another computer > Save profile to a file**, send the file privately,
   and **Load** it on the other computer.
 - **Everything private is encrypted** with `WEB_PASSWORD` (AES-256): the job database, resume and answers live as
-  `state.enc` on the `state` branch, the website data as `data.enc`. The website asks for the password and decrypts in
+  `state.enc.000`, `.001`, … on the `state` branch (in parts, because GitHub refuses files over 100 MB), the website data as `data.enc`. The website asks for the password and decrypts in
   your browser. Run logs are kept inside the encrypted state, not on the public Actions page.
 
 Setup once:
@@ -146,7 +146,7 @@ Setup once:
    `SYNC_TOKEN` and `TAVILY_API_KEY` (free at app.tavily.com, no card: web search for hiring posts)
    (optional `GROQ_API_KEY`, `SERPER_API_KEY`, `RAPIDAPI_KEY`, `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`).
    `SYNC_TOKEN`: github.com > Settings > Developer settings > Fine-grained tokens > Generate: Repository access
-   **Only select repositories: internsearch**, Permissions **Issues: Read and write**, nothing else. It travels only
+   **Only select repositories: internhunt-ai**, Permissions **Issues: Read and write**, nothing else. It travels only
    inside the encrypted website data, and can do nothing but write comments on this repo's issues.
 3. GitHub > Settings > Pages > Source: **GitHub Actions**.
 4. Actions > hourly > Run workflow (first run). After that it runs by itself every hour.

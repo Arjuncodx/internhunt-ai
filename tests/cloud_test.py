@@ -85,6 +85,31 @@ try:
 except Exception as e:
     assert "wrong password" not in str(e)
 
+# 5b. the 'state' branch: GitHub refuses any file over 100 MB, so the state is stored in parts and joined again
+import subprocess  # noqa: E402
+assert cloud.PART_BYTES < 50_000_000, "GitHub warns above 50 MB and refuses above 100 MB"
+repo, parts = Path(TMP) / "repo", Path(TMP) / "parts"
+git = lambda *a: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *a], cwd=repo, check=True,
+                                capture_output=True)
+repo.mkdir()
+git("init", "-q", "-b", "state")
+blob = f.read_bytes()
+(repo / "state.enc").write_bytes(blob)  # the old layout: one file (what is online before the first new save)
+git("add", "."), git("commit", "-q", "-m", "old")
+assert cloud.join_parts("HEAD", repo) == blob, "the old single-file state still loads"
+size, cloud.PART_BYTES = cloud.PART_BYTES, len(blob) // 11  # 12 parts: the order must hold past part 9
+parts.mkdir()
+(parts / "state.enc.999").write_bytes(b"left over from an earlier, larger save")
+cloud.split_state(f, parts)
+cloud.PART_BYTES = size
+names = sorted(x.name for x in parts.iterdir())
+assert len(names) == 12 and "state.enc.999" not in names, names
+git("rm", "-q", "state.enc")
+for x in parts.iterdir():
+    (repo / x.name).write_bytes(x.read_bytes())
+git("add", "."), git("commit", "-q", "-m", "new")
+assert cloud.join_parts("HEAD", repo) == blob, "parts join back into the same file"
+
 # 6. website data
 site = Path(TMP) / "site"
 cloud.build_site(site)

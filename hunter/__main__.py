@@ -12,6 +12,7 @@
   python -m hunter web                # local web app at http://127.0.0.1:8000
 * sending only happens when config mode is preview/live (default dry_run never sends)."""
 import sys
+from pathlib import Path
 
 from . import llm, pipeline
 from .common import ROOT, log
@@ -27,6 +28,8 @@ def main(argv):
         arg = argv[2] if len(argv) > 2 else ""
         {"cloud-load": lambda: cloud.load_state(arg or "state.enc"),
          "cloud-save": lambda: cloud.save_state(arg or "state.enc"),
+         "cloud-split": lambda: cloud.split_state(arg or "state.enc", argv[3]),
+         "cloud-join": lambda: Path(arg or "state.enc").write_bytes(cloud.join_parts()),
          "cloud-push": cloud.push_state,
          "cloud-view": cloud.view,
          "cloud-open": cloud.open_online,

@@ -63,7 +63,10 @@ jobs:
         id: load
         run: |
           set +e; git ls-remote --exit-code --heads origin state > /dev/null; rc=$?; set -e
-          if [ $rc -eq 0 ]; then git fetch -q --depth=1 origin state && git show origin/state:state.enc > state.enc
+          set -o pipefail   # a failed download or decryption must stop here, or an empty state would replace the good one
+          if [ $rc -eq 0 ]; then
+            git fetch -q --depth=1 origin +state:refs/remotes/origin/state
+            python -m hunter cloud-join state.enc
           elif [ $rc -ne 2 ]; then echo "could not reach the state branch, stopping so nothing is overwritten"; exit 1; fi
           python -m hunter cloud-load state.enc 2>&1 | tail -n 1
 
@@ -80,8 +83,10 @@ jobs:
         if: always() && steps.load.outcome == 'success'
         run: |
           python -m hunter cloud-save state.enc > /dev/null 2>&1
-          mkdir -p /tmp/state && cp state.enc /tmp/state/ && cd /tmp/state
-          git init -q -b state && git add state.enc
+          # stored in parts: GitHub refuses any file over 100 MB
+          python -m hunter cloud-split state.enc /tmp/state
+          cd /tmp/state
+          git init -q -b state && git add .
           git -c user.name=internsearch -c user.email=internsearch@users.noreply.github.com commit -q -m "state"
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" state
 

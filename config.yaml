@@ -17,7 +17,7 @@ send_window_hours: [9, 20]       # applications go out only between 09:00 and 20
 report_hour: 21
 # Shared marks: Applied / Not interested / answers made on the website are saved (encrypted) as comments on this
 # locked issue, so everyone using the website sees the same thing at once. See hunter/sync.py.
-github_repo: Arjuncodx/internsearch
+github_repo: Arjuncodx/internhunt-ai
 sync_issue: 1
 
 report:

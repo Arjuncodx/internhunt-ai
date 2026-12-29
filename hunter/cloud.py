@@ -1,7 +1,7 @@
 """Running InternSearch on GitHub Actions (free, no server, no card).
 
 Every hour the workflow (.github/workflows/hourly.yml):
-  1. downloads state.enc from the 'state' branch and decrypts it (job database, saved answers, resume),
+  1. downloads the encrypted state from the 'state' branch and decrypts it (job database, saved answers, resume),
   2. runs one cycle (find -> filter -> rank -> write applications -> Gmail drafts -> report email),
   3. encrypts the state again and pushes it back to the 'state' branch,
   4. builds the website and publishes it on GitHub Pages with the data encrypted (data.enc).
@@ -10,6 +10,8 @@ The repository is public, so everything private is encrypted with WEB_PASSWORD (
 PBKDF2-SHA256). The browser decrypts data.enc with the same password; nobody without it can read anything.
 
 Commands:
+  python -m hunter cloud-join state.enc     # 'state' branch (already fetched) -> one state.enc
+  python -m hunter cloud-split state.enc D  # state.enc -> D/state.enc.000, .001 ... (what the 'state' branch stores)
   python -m hunter cloud-load state.enc     # decrypt into data/, out/, vault/, profile/
   python -m hunter cloud-save state.enc     # encrypt them into one file
   python -m hunter cloud-push               # from your PC: upload your current data + resume to the 'state' branch
@@ -30,6 +32,7 @@ from pathlib import Path
 from .common import HOME, ROOT, env, log, now_ist
 
 ITERATIONS = 310_000
+PART_BYTES = 45_000_000  # GitHub refuses a push with any file over 100 MB (and warns above 50 MB)
 # what makes up "the state": relative to HOME (data, out, vault) or ROOT (profile files)
 STATE_PATHS = ["data/hunter.db", "data/session_secret", "out/packs", "out/run.log", "vault",
                "profile/resumes", "profile/answers.yaml"]
@@ -83,7 +86,7 @@ def save_state(out_file):
                     src, dst = sqlite3.connect(p), sqlite3.connect(tmp)
                     src.backup(dst)
                     src.close()
-                    # keep the saved file well under GitHub's 100 MB file limit
+                    # keep the download small (its size no longer blocks the push: see split_state)
                     dst.row_factory = sqlite3.Row
                     from . import openings
                     log.info("state trimmed: %s", openings.prune(dst))
@@ -116,16 +119,41 @@ def load_state(in_file):
     return True
 
 
+def split_state(in_file, out_dir):
+    """state.enc -> out_dir/state.enc.000, .001, ...: the 'state' branch stores parts, because GitHub refuses any
+    file over 100 MB and the job database outgrows that."""
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    for old in out.glob("state.enc*"):
+        old.unlink()
+    blob = Path(in_file).read_bytes()
+    if not blob:
+        raise SystemExit(f"{in_file} is empty: not saving it over the good copy")
+    for n, i in enumerate(range(0, len(blob), PART_BYTES)):
+        (out / f"state.enc.{n:03d}").write_bytes(blob[i:i + PART_BYTES])
+
+
+def join_parts(ref="origin/state", cwd=ROOT) -> bytes:
+    """The whole state.enc from a fetched 'state' branch: its parts in order, or the single file older versions saved."""
+    git = lambda *a: subprocess.run(["git", *a], cwd=cwd, check=True, capture_output=True).stdout
+    names = sorted(n for n in git("ls-tree", "--name-only", ref).decode().split() if n.startswith("state.enc"))
+    if not names:
+        raise SystemExit(f"no saved state found on {ref}")
+    return b"".join(git("show", f"{ref}:{n}") for n in names)
+
+
 def push_state():
     """From your PC: encrypt your current data + resume and upload it as the 'state' branch (one commit, replaced
     each time). The hourly GitHub run continues from it."""
     with tempfile.TemporaryDirectory() as td:
-        save_state(Path(td) / "state.enc")
+        with tempfile.TemporaryDirectory() as tf:
+            save_state(Path(tf) / "state.enc")
+            split_state(Path(tf) / "state.enc", td)
         run = lambda *a: subprocess.run(["git", *a], cwd=td, check=True, capture_output=True, text=True)
         url = subprocess.run(["git", "remote", "get-url", "origin"], cwd=ROOT, check=True, capture_output=True,
                              text=True).stdout.strip()
         run("init", "-q", "-b", "state")
-        run("add", "state.enc")
+        run("add", ".")
         run("-c", "user.name=internsearch", "-c", "user.email=internsearch@users.noreply.github.com",
             "commit", "-q", "-m", f"state {now_ist():%Y-%m-%d %H:%M}")
         run("push", "-f", url, "state")
@@ -169,13 +197,13 @@ def view(port=8001):
     vdir.mkdir(exist_ok=True)
     genv = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
     git = lambda *a: subprocess.run(["git", *a], cwd=ROOT, check=True, capture_output=True, env=genv)
-    print("Downloading the latest results from GitHub (about 70 MB, the first time takes longest)...")
+    print("Downloading the latest results from GitHub (100 MB or more, the first time takes longest)...")
     err = None
     for attempt in range(3):
         try:
-            # the state branch is one force-pushed commit: depth 1 fetches only that file
-            git("fetch", "-q", "--depth=1", "origin", "state")
-            (vdir / "state.enc").write_bytes(git("show", "origin/state:state.enc").stdout)
+            # the state branch is one force-pushed commit: depth 1 fetches only the latest state
+            git("fetch", "-q", "--depth=1", "origin", "+state:refs/remotes/origin/state")
+            (vdir / "state.enc").write_bytes(join_parts())
             err = None
             break
         except subprocess.CalledProcessError as e:
